@@ -53,10 +53,11 @@ internal static partial class Program
         var level = Find<ComboBox>("FixedLevel");
         var count = Find<ComboBox>("FixedCount");
         var display = Find<ComboBox>("FixedDisplay");
-        var editor = Find<CanvasMenuActionEditor>("FixedEditor");
-        var name = (TextBox)editor.FindName("NameBox");
-        var type = (ComboBox)editor.FindName("TypeBox");
-        var text = (TextBox)editor.FindName("ParameterBox");
+        var editor = Find<Border>("FocusActionEditorBorder");
+        var name = Find<TextBox>("FocusActionNameTextBox");
+        var type = Find<ComboBox>("FocusActionTypeComboBox");
+        var hotkey = Find<HotkeyRecorderBox>("FocusHotkeyRecorder");
+        var text = Find<TextBox>("FocusTextParameterTextBox");
         JsonElement Tier(int d) => JsonSerializer.SerializeToElement(layer).GetProperty("FixedRings").GetProperty("Tiers")[d - 3];
         JsonElement Slot(int d, int i) => Tier(d).GetProperty("Slots")[i];
         int? LegacyParent(int d, int i) => Slot(d, i).TryGetProperty("ParentIndex", out var value) &&
@@ -121,14 +122,44 @@ internal static partial class Program
         }
         level.SelectedItem = 3;
         Select(3, 7);
-        type.SelectedValue = "Text";
+        Check(editor.Visibility == Visibility.Visible && Find<Border>("FixedControlsCard").Visibility == Visibility.Visible &&
+            Find<Button>("FixedNext").Visibility == Visibility.Visible && Find<Button>("FixedClear").Visibility == Visibility.Visible &&
+            Find<Button>("FocusPrevSlotBtn").Visibility == Visibility.Visible && Find<Button>("FocusNextSlotBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FocusCenterCoreBtn").Visibility == Visibility.Collapsed &&
+            Find<Button>("FocusTestActionBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FocusCopyActionBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FocusPasteActionBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FocusUndoSubActionsBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FocusRedoSubActionsBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FixedUndo").Visibility == Visibility.Collapsed && Find<Button>("FixedRedo").Visibility == Visibility.Collapsed &&
+            window.FindName("FixedSlotCard") == null && window.FindName("FixedEditor") == null,
+            "third-level fixed slot uses the unified Level 1/2 FocusActionEditorBorder");
+        type.SelectedValue = "Hotkey";
         name.Text = "Assigned A";
-        text.Text = "safe fixture";
-        Check(ConfigManager.ConfigurationRevision == revision, "typing in a vacant slot leaves saved configuration untouched");
-        Press("FixedApply");
-        Check(Slot(3, 7).GetProperty("Action").GetProperty("Parameter").GetString() == "safe fixture" &&
+        hotkey.HotkeyText = "Ctrl+Alt+A";
+        Check(Slot(3, 7).GetProperty("Action").GetProperty("Parameter").GetString() == "Ctrl+Alt+A" &&
             LegacyParent(3, 7) == null && Tier(3).GetProperty("Slots").GetArrayLength() == 8,
-            "apply stores an action at its fixed index without creating a parent link");
+            "unified editor writes a Hotkey action live at its fixed index without creating a parent link");
+        Press("FocusCopyActionBtn");
+        Check(ActionClipboard.HasContent, "unified toolbar copy works on third-level slot");
+        layer.FixedRings!.SetSlot(3, 8, new FixedRingSlot
+        {
+            Action = new ActionItem { Name = "App Launch", Type = "Launch", Parameter = "notepad.exe", RunAsStandardUser = true }
+        });
+        Select(3, 8);
+        Check(Find<StackPanel>("FocusLaunchPanel").Visibility == Visibility.Visible &&
+            Find<TextBox>("FocusLaunchPathTextBox").Text == "notepad.exe" &&
+            Find<Button>("FocusLaunchPickProgramBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FocusLaunchCaptureWindowBtn").Visibility == Visibility.Visible &&
+            Find<Button>("FocusLaunchBrowseExeBtn").Visibility == Visibility.Visible &&
+            Find<CheckBox>("FocusLaunchStandardUserCheckBox").Visibility == Visibility.Visible &&
+            Find<CheckBox>("FocusLaunchStandardUserCheckBox").IsChecked == true,
+            "third-level Launch action exposes full Level 1/2 launch controls");
+        Find<CheckBox>("FocusLaunchStandardUserCheckBox").IsChecked = false;
+        Check(layer.FixedRings.GetSlot(3, 8)!.Action.RunAsStandardUser == false, "third-level RunAsStandardUser checkbox edits live");
+        Press("FocusUndoSubActionsBtn");
+        Check(layer.FixedRings.GetSlot(3, 8)!.Action.RunAsStandardUser == true, "unified undo restores RunAsStandardUser on third-level slot");
+        layer.FixedRings.SetSlot(3, 8, null);
         display.SelectedIndex = 1;
         Select(3, 7);
         Check(!canvas.Children.OfType<System.Windows.Shapes.Path>().Any() &&
@@ -136,22 +167,25 @@ internal static partial class Program
             "a third-level slot has no extra activation-band geometry or shadow");
         display.SelectedIndex = 0;
         Select(4, 11);
-        type.SelectedValue = "Text";
+        type.SelectedValue = "Hotkey";
         name.Text = "Child";
-        text.Text = "fourth level fixture";
-        Press("FixedApply");
+        hotkey.HotkeyText = "Ctrl+Alt+B";
         Check(LegacyParent(4, 11) == null, "editing a vacant next tier ignores the previously selected third-tier slot");
-        var importedAction = layer.FixedRings!.GetSlot(4, 11)!.Action.Clone();
-        layer.FixedRings.SetSlot(4, 11, new FixedRingSlot { Action = importedAction, ParentIndex = 7 });
+        layer.FixedRings.SetSlot(4, 11, new FixedRingSlot
+        {
+            Action = new ActionItem { Name = "Child", Type = "Text", Parameter = "fourth level fixture" },
+            ParentIndex = 7
+        });
+        typeof(SettingsWindow).GetField("_boundFixedState", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(window, null);
         Select(3, 7);
         count.SelectedItem = 4;
         Check(!canvas.Children.OfType<Button>().Any(b => Id(b) == "FixedRing3Slot7") &&
             Slot(3, 7).GetProperty("Action").GetProperty("Name").GetString() == "Assigned A", "shrinking hides slot without deleting its action");
         Select(4, 11);
-        Check(name.Text == "Child" && LegacyParent(4, 11) == 7 &&
-            Find<TextBlock>("MappingsCurrentEditIndicator").Text == "Child", "legacy metadata is retained and does not set the canvas selection path");
+        Check(name.Text == "Child" && Equals(type.SelectedValue, "Text") &&
+            Find<StackPanel>("FocusTextPanel").Visibility == Visibility.Visible && LegacyParent(4, 11) == 7 &&
+            Find<TextBlock>("MappingsCurrentEditIndicator").Text == "Child", "legacy Text metadata is retained and does not set the canvas selection path");
         text.Text = "edited legacy fixture";
-        Press("FixedApply");
         Check(LegacyParent(4, 11) == 7 && Slot(4, 11).GetProperty("Action").GetProperty("Parameter").GetString() == "edited legacy fixture",
             "editing an existing action preserves its serialized legacy metadata");
         level.SelectedItem = 3;
@@ -162,7 +196,10 @@ internal static partial class Program
         name.Text = "Temporary";
         Select(3, 7);
         Select(3, 0);
-        Check(name.Text == "Temporary" && Slot(3, 0).ValueKind == JsonValueKind.Null, "per-address draft survives navigation without publishing it");
+        Check(name.Text == "Temporary" && Slot(3, 0).GetProperty("Action").GetProperty("Name").GetString() == "Temporary",
+            "live edit survives slot navigation");
+        Press("FixedClear");
+        Check(Slot(3, 0).ValueKind == JsonValueKind.Null && name.Text == "", "clearing empty-resets the live slot");
         display.SelectedIndex = 1;
         Check(!canvas.Children.OfType<Button>().Any(b => Id(b).StartsWith("FixedRing4")),
             "progressive editor shows selected ring and the inner rings");
@@ -181,18 +218,19 @@ internal static partial class Program
         Check(name.Text == "Assigned A" && LegacyParent(3, 7) == null, "reactivation retains fixed assignments");
         Press("FixedClear");
         Check(Slot(3, 7).ValueKind == JsonValueKind.Null && LegacyParent(4, 11) == 7, "clearing one position preserves another tier's assignment and legacy metadata");
-        window.ExecuteUndo();
-        Check(name.Text == "Assigned A", "undo restores cleared slot and editor binding");
-        var delayed = (Action<ActionItem>)typeof(CanvasMenuActionEditor).GetField("_apply", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(editor)!;
+        Press("FocusUndoSubActionsBtn");
+        Check(name.Text == "Assigned A", "unified undo restores cleared slot and editor binding");
         var layers = Find<ComboBox>("LayerSelectComboBox");
         layers.SelectedIndex = 1;
-        Check(global.ActiveLayerIndex == 1 && Find<Border>("FixedSlotCard").Visibility == Visibility.Collapsed,
-            "switching to a legacy layer releases fixed controls");
-        delayed(new ActionItem { Name = "Stale callback" });
+        Check(global.ActiveLayerIndex == 1 && Find<Border>("FixedControlsCard").Visibility == Visibility.Collapsed &&
+            Find<Button>("FixedNext").Visibility == Visibility.Collapsed &&
+            Find<Button>("FocusCenterCoreBtn").Visibility == Visibility.Visible,
+            "switching to a legacy layer releases fixed controls and restores level 1-2 header buttons");
+        name.Text = "Layer two edit";
         layers.SelectedIndex = 0;
         Press("FixedOpenCanvas");
         Select(3, 7);
-        Check(name.Text == "Assigned A", "delayed edit from another layer cannot change the saved action");
+        Check(name.Text == "Assigned A" && global.Layers[1].Actions[0].Name == "Layer two edit", "edits on another layer stay isolated from layer zero fixed slot");
         var depth = Find<ComboBox>("MenuDepthPicker");
         depth.SelectedIndex = 0;
         Check(Find<Border>("FixedControlsCard").Visibility == Visibility.Collapsed && !canvas.Children.OfType<Button>().Any(b => Id(b).StartsWith("FixedRing4")) &&
@@ -349,10 +387,9 @@ internal static partial class Program
         var settings = new SettingsWindow();
         typeof(SettingsWindow).GetMethod("OpenLegacyCanvasBranch", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(settings, [2, 0]);
-        var originalEditor = (CanvasMenuActionEditor)settings.FindName("DeepCanvasEditor");
-        ((TextBox)originalEditor.FindName("NameBox")).Text = "Renamed secondary";
+        ((TextBox)settings.FindName("FocusActionNameTextBox")).Text = "Renamed secondary";
         Check(root.Actions[2].SubActions[0].Name == "Renamed secondary" && Keys(root)[0] == 8 && Keys(inherit)[0] == 8,
-            "legacy deep editor renames the same secondary without detaching paused local or global-inherited relationships");
+            "unified deep editor renames the same secondary without detaching paused local or global-inherited relationships");
         ((RadioButton)settings.FindName("MappingsSectorCount4Radio")).IsChecked = true;
         Check(root.SectorCount == 4 && root.Actions[1].SubActions[0].Name == "Renamed secondary" && root.Actions[2].SubActions[0].Name == "child 4" &&
             Keys(root).SequenceEqual(new int?[] { 4, 8, null, 0, 8 }), "8→4 keeps south/west third-tier parents, detaches discarded diagonals and migrates hidden paused slots");

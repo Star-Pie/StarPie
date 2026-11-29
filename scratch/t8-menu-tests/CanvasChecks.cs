@@ -13,11 +13,11 @@ internal static partial class Program
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var canvas = (Canvas)settings.FindName("MappingsWheelPreviewCanvas");
         var card = (Border)settings.FindName("DeepCanvasEditorCard");
-        Check(card != null, "inline canvas editor present in compiled settings page");
-        var editor = (CanvasMenuActionEditor)settings.FindName("DeepCanvasEditor");
-        var name = (TextBox)editor.FindName("NameBox");
-        var text = (TextBox)editor.FindName("ParameterBox");
-        var type = (ComboBox)editor.FindName("TypeBox");
+        var focusEditor = (Border)settings.FindName("FocusActionEditorBorder");
+        Check(card != null && focusEditor != null && settings.FindName("DeepCanvasEditor") == null, "unified focus editor and canvas card present in compiled settings page");
+        var name = (TextBox)settings.FindName("FocusActionNameTextBox");
+        var hotkey = (HotkeyRecorderBox)settings.FindName("FocusHotkeyRecorder");
+        var type = (ComboBox)settings.FindName("FocusActionTypeComboBox");
         void Call(string method, params object[] args) =>
             typeof(SettingsWindow).GetMethod(method, flags)!.Invoke(settings, args);
         Button ButtonWithId(string id) => canvas.Children.OfType<Button>().Single(item => AutomationProperties.GetAutomationId(item) == id);
@@ -68,12 +68,12 @@ internal static partial class Program
         Child(0);
         Check(name.Text == "Five" && type.SelectedValue?.ToString() == "Plugin" &&
             ConfigManager.ConfigurationRevision == revision, "explicitly entering the selected branches reaches fifth-level plugin without modifying configuration");
-        type.SelectedValue = "Text";
+        type.SelectedValue = "Hotkey";
         name.Text = "Canvas leaf";
-        text.Text = "typed at level 5";
+        hotkey.HotkeyText = "Ctrl+Shift+T";
         int[] path = [2, 0, 0, 0, 0];
         var changed = global.GetEffectiveMenuAction(path)!;
-        Check(changed.Type == "Text" && changed.Parameter == "typed at level 5" && changed.Name == "Canvas leaf", "live name/type/parameter changes reach only fifth-level selection");
+        Check(changed.Type == "Hotkey" && changed.Parameter == "Ctrl+Shift+T" && changed.Name == "Canvas leaf", "live name/type/parameter changes reach only fifth-level selection");
         bool LeafCaptionVisible() => canvas.Children.OfType<Panel>()
             .SelectMany(p => p.Children.OfType<TextBlock>()).Any(t => t.Text == "Canvas leaf");
         var labelsButton = (Button)settings.FindName("MappingsShowTextToggleBtn");
@@ -89,13 +89,13 @@ internal static partial class Program
         Child(0);
         Check(name.Text == "Canvas leaf" && global.GetEffectiveMenuAction([2, 0, 0, 0, 1])?.Name == "Sibling", "add and click siblings keep edits isolated");
         Click((Button)settings.FindName("DeepLater"));
-        Check(name.Text == "Canvas leaf" && global.GetEffectiveMenuAction([2,0,0,0,1])?.Parameter == "typed at level 5", "move fifth-level leaf to its sibling sector with its action");
+        Check(name.Text == "Canvas leaf" && global.GetEffectiveMenuAction([2,0,0,0,1])?.Parameter == "Ctrl+Shift+T", "move fifth-level leaf to its sibling sector with its action");
         Click((Button)settings.FindName("DeepEarlier"));
         Check(global.GetEffectiveMenuAction(path)?.Name == "Canvas leaf", "move leaf back and preserve selection");
         name.Text = "Undo this";
-        Click((Button)settings.FindName("DeepUndo"));
+        Click((Button)settings.FindName("FocusUndoSubActionsBtn"));
         Check(name.Text == "Canvas leaf", "undo rebinds canvas editor to restored leaf");
-        Click((Button)settings.FindName("DeepRedo"));
+        Click((Button)settings.FindName("FocusRedoSubActionsBtn"));
         Check(name.Text == "Undo this", "redo rebinds canvas editor to redone leaf");
         Click(ButtonWithId("DeepCanvasBack"));
         Check(name.Text == "Four", "back shows parent on previous branch");

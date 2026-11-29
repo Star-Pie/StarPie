@@ -354,5 +354,11 @@ public partial class SettingsWindow
 			FocusPasteActionBtn.Opacity = hasContent ? 1.0 : 0.45;
 			FocusPasteActionBtn.ToolTip = I18n.T(hasContent ? "FocusPasteActionBtnToolTip" : "EditClipboardEmpty");
 		}
+		if (FocusCopyEntireSectorMenuItem != null)
+		{
+			bool allowSectorBundle = !EditingOuterFixedSlot && !HasDeepCanvasContext(GetSelectedProfile()) &&
+				_selectedSlotIndex >= 0 && !_selectedSubActionIndex.HasValue;
+			FocusCopyEntireSectorMenuItem.Visibility = allowSectorBundle ? Visibility.Visible : Visibility.Collapsed;
+		}
 	}
 }

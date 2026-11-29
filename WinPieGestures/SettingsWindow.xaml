@@ -3442,34 +3442,22 @@
                     <ComboBox Name="FixedDisplay" Style="{StaticResource FlatComboBoxStyle}" SelectionChanged="FixedDisplay_Changed" />
                     <WrapPanel Margin="0,8,0,0">
                       <Button Name="FixedBack" Style="{StaticResource ModernButtonStyle}" Click="FixedBack_Click" Margin="0,0,5,0" />
-                      <Button Name="FixedUndo" Style="{StaticResource ModernButtonStyle}" Click="FocusUndoSubActionsBtn_Click" Margin="0,0,5,0" />
-                      <Button Name="FixedRedo" Style="{StaticResource ModernButtonStyle}" Click="FocusRedoSubActionsBtn_Click" />
-                    </WrapPanel>
-                  </StackPanel>
-                </Border>
-                <Border Name="FixedSlotCard" Visibility="Collapsed" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource CardCornerRadius}" Padding="16" Margin="0,0,0,12">
-                  <StackPanel>
-                    <TextBlock Name="FixedTitle" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
-                    <local:CanvasMenuActionEditor x:Name="FixedEditor" />
-                    <WrapPanel Margin="0,8,0,0">
-                      <Button Name="FixedApply" Style="{StaticResource PrimaryButtonStyle}" Click="FixedApply_Click" Margin="0,0,5,4" />
-                      <Button Name="FixedNext" Style="{StaticResource ModernButtonStyle}" Click="FixedNext_Click" Margin="0,0,5,4" />
-                      <Button Name="FixedClear" Style="{StaticResource ModernButtonStyle}" Click="FixedClear_Click" Margin="0,0,5,4" />
+                      <Button Name="FixedUndo" Style="{StaticResource ModernButtonStyle}" Click="FocusUndoSubActionsBtn_Click" Margin="0,0,5,0" Visibility="Collapsed" />
+                      <Button Name="FixedRedo" Style="{StaticResource ModernButtonStyle}" Click="FocusRedoSubActionsBtn_Click" Visibility="Collapsed" />
                     </WrapPanel>
                   </StackPanel>
                 </Border>
                 <Border Name="DeepCanvasEditorCard" Visibility="Collapsed" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource CardCornerRadius}" Padding="16" Margin="0,0,0,12">
                   <StackPanel>
                     <TextBlock Name="DeepCanvasTitle" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
-                    <WrapPanel Margin="0,0,0,8">
+                    <WrapPanel Margin="0,0,0,0">
                       <Button Name="DeepEnter" Style="{StaticResource ModernButtonStyle}" Click="EnterSelectedDeepBranch_Click" Margin="0,0,5,3" />
                       <Button Name="DeepEarlier" Style="{StaticResource ModernButtonStyle}" Click="MoveDeepSelection_Click" Margin="0,0,5,3" />
                       <Button Name="DeepLater" Style="{StaticResource ModernButtonStyle}" Click="MoveDeepSelection_Click" Margin="0,0,5,3" />
                       <Button Name="DeepDelete" Style="{StaticResource ModernButtonStyle}" Click="DeleteDeepSelection_Click" Margin="0,0,5,3" />
-                      <Button Name="DeepUndo" Style="{StaticResource ModernButtonStyle}" Click="FocusUndoSubActionsBtn_Click" Margin="0,0,5,3" />
-                      <Button Name="DeepRedo" Style="{StaticResource ModernButtonStyle}" Click="FocusRedoSubActionsBtn_Click" Margin="0,0,5,3" />
+                      <Button Name="DeepUndo" Style="{StaticResource ModernButtonStyle}" Click="FocusUndoSubActionsBtn_Click" Margin="0,0,5,3" Visibility="Collapsed" />
+                      <Button Name="DeepRedo" Style="{StaticResource ModernButtonStyle}" Click="FocusRedoSubActionsBtn_Click" Margin="0,0,5,3" Visibility="Collapsed" />
                     </WrapPanel>
-                    <local:CanvasMenuActionEditor x:Name="DeepCanvasEditor" />
                   </StackPanel>
                 </Border>
 </StackPanel>
@@ -3551,6 +3539,8 @@
                         <Button Name="FocusBackToParentBtn" Content="◀ 返回父级扇区" Style="{StaticResource PrimaryButtonStyle}" Height="28" Padding="8,0" Margin="0,0,6,0" Visibility="Collapsed" Click="FocusBackToParentBtn_Click" />
                         <Button Name="FocusPrevSlotBtn" Content="◀ 上一槽" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="8,0" Margin="0,0,4,0" Click="FocusPrevSlotBtn_Click" />
                         <Button Name="FocusNextSlotBtn" Content="下一槽 ▶" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="8,0" Margin="0,0,4,0" Click="FocusNextSlotBtn_Click" />
+                        <Button Name="FixedNext" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="8,0" Margin="0,0,4,0" Visibility="Collapsed" Click="FixedNext_Click" />
+                        <Button Name="FixedClear" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="8,0" Margin="0,0,4,0" Visibility="Collapsed" Click="FixedClear_Click" />
                         <Button Name="FocusCenterCoreBtn" Content="🎯 中心核圆" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="8,0" Click="FocusCenterCoreBtn_Click" />
                         <StackPanel Name="StudioAdvancedChildren">
                           <Button Name="StudioEditChildren" Visibility="{Binding Visibility, ElementName=FocusSubActionsBorder}" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="8,0" Margin="4,0,0,0" Click="StudioEditChildren_Click" />
@@ -3715,6 +3705,12 @@
                             <Button Name="TogglePauseHotkeysBtn" Grid.Column="1" Content="⏸️ 暂停全局热键" Style="{StaticResource ModernButtonStyle}" Height="32" Padding="8,0" Margin="6,0,0,0" ToolTip="暂停桌面系统及其他软件的所有全局快捷键，在此独占录入快捷键而不会触发系统（如 Win+D、Alt+Tab、截屏等）或其他软件" Click="TogglePauseHotkeysBtn_Click" />
                             <Button x:Name="FocusHotkeyBuilderBtn" Grid.Column="2" Content="⚙️ 拼装组合" Style="{StaticResource ModernButtonStyle}" Height="32" Padding="8,0" Margin="6,0,0,0" Click="FocusHotkeyBuilder_Click" />
                           </Grid>
+                        </StackPanel>
+
+                        <!-- 1b. 纯文本输入面板 (Text / String，兼容历史多级配置) -->
+                        <StackPanel Name="FocusTextPanel" Visibility="Collapsed">
+                          <TextBlock x:Name="FocusTextLabel" Text="文本内容" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                          <TextBox Name="FocusTextParameterTextBox" MinHeight="64" MaxHeight="180" FontSize="11.5" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" TextChanged="FocusTextParameterTextBox_TextChanged" />
                         </StackPanel>
 
                         <!-- 2. 启动程序面板 -->

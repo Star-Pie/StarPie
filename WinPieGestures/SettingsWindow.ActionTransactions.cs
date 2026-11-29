@@ -319,6 +319,24 @@ public sealed class ActionTransactionHistory
 			_redoStack.Clear();
 			return;
 		}
+		if (_undoStack.Last?.Value is SettingsWindow.FixedSlotEditTransaction lastFixed &&
+		    transaction is SettingsWindow.FixedSlotEditTransaction newFixed &&
+		    newFixed.CanCoalesce &&
+		    lastFixed.CanCoalesce &&
+		    lastFixed.Address == newFixed.Address &&
+		    ReferenceEquals(lastFixed.Menu, newFixed.Menu) &&
+		    lastFixed.Level == newFixed.Level &&
+		    lastFixed.Index == newFixed.Index &&
+		    lastFixed.Description == newFixed.Description)
+		{
+			var coalesced = lastFixed with { After = newFixed.After };
+			_currentSnapshotItemsCount -= lastFixed.ItemsCount;
+			_undoStack.RemoveLast();
+			_undoStack.AddLast(coalesced);
+			_currentSnapshotItemsCount += coalesced.ItemsCount;
+			_redoStack.Clear();
+			return;
+		}
 		Push(transaction);
 	}
 
@@ -486,10 +504,16 @@ public partial class SettingsWindow
 
 	internal void RecordFocusPropertyChange(string description, bool coalesce = false)
 	{
+		if (EditingOuterFixedSlot)
+		{
+			RecordFixedFocusPropertyChange(description, coalesce);
+			return;
+		}
 		WheelProfile? profile = GetSelectedProfile();
 		if (profile == null) return;
-		int slotIndex = _selectedSlotIndex;
-		int? subIndex = _selectedSubActionIndex;
+		bool isDeep = HasDeepCanvasContext(profile) && _deepCanvasParent is { Length: >= 2 };
+		int slotIndex = isDeep ? _deepCanvasParent![0] : _selectedSlotIndex;
+		int? subIndex = isDeep ? _deepCanvasParent![1] : _selectedSubActionIndex;
 
 		ActionSnapshot current = slotIndex == -1 ? CaptureCenterSnapshot(profile) : CaptureSectorSnapshot(profile, slotIndex);
 		if (_focusEditStartSnapshot == null)
@@ -513,17 +537,33 @@ public partial class SettingsWindow
 		}
 		UpdateUndoRedoButtonStates();
 		_focusEditStartSnapshot = current;
+		if (isDeep && GetDeepCanvasSelectionPath() is { } deepPath && DeepCanvasTitle != null)
+		{
+			var node = GetCanvasNode(GetCanvasRoot(profile, deepPath[0]), deepPath);
+			DeepCanvasTitle.Text = I18n.TF("CanvasEditLevel", deepPath.Length, node?.Name ?? "");
+			if (MappingsCurrentEditIndicator != null) MappingsCurrentEditIndicator.Text = DeepCanvasTitle.Text;
+			RefreshStudioBranchTools(profile);
+		}
+		RefreshStudioAppearance();
 	}
 
 	internal void ResetFocusEditSnapshot()
 	{
+		if (EditingOuterFixedSlot)
+		{
+			_focusEditStartSnapshot = null;
+			CaptureFixedEditStart();
+			return;
+		}
+		_fixedEditStart = null;
 		WheelProfile? profile = GetSelectedProfile();
 		if (profile == null)
 		{
 			_focusEditStartSnapshot = null;
 			return;
 		}
-		_focusEditStartSnapshot = _selectedSlotIndex == -1 ? CaptureCenterSnapshot(profile) : CaptureSectorSnapshot(profile, _selectedSlotIndex);
+		int slotIndex = HasDeepCanvasContext(profile) && _deepCanvasParent is { Length: >= 2 } ? _deepCanvasParent[0] : _selectedSlotIndex;
+		_focusEditStartSnapshot = slotIndex == -1 ? CaptureCenterSnapshot(profile) : CaptureSectorSnapshot(profile, slotIndex);
 	}
 
 	internal void OnTransactionApplied(ActionAddress addr)

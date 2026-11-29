@@ -23,17 +23,34 @@ public partial class SettingsWindow
 
     private void BindFocusPortal(ActionItem item)
     {
-        var profile = _selectedProfile;
-        var context = _selectedSlotIndex < 0 ? null : CreatePortalEditorContext(profile);
-        if (item.IsWheelPortal && _selectedSubActionIndex == null && FocusSubActionsBorder != null)
+        var profile = _selectedProfile ?? GetSelectedProfile();
+        bool isFixed = EditingOuterFixedSlot;
+        bool isDeep = !isFixed && HasDeepCanvasContext(profile);
+        var context = (!isFixed && !isDeep && _selectedSlotIndex < 0) ? null : CreatePortalEditorContext(profile);
+        if (item.IsWheelPortal && !isFixed && !isDeep && _selectedSubActionIndex == null && FocusSubActionsBorder != null)
             FocusSubActionsBorder.Visibility = Visibility.Collapsed;
         int sector = _selectedSlotIndex;
         int? sub = _selectedSubActionIndex;
+        int fixedLevel = _fixedLevel;
+        int fixedIndex = isFixed ? _fixedIndices[_fixedLevel] : -1;
+        int[]? deepPath = isDeep ? GetDeepCanvasSelectionPath() : null;
         FocusPortalEditor.Bind(context, item, target =>
         {
-            if (_isUpdatingUi || _isUpdatingFocusUi || context == null || !ReferenceEquals(profile, _selectedProfile) ||
-                sector != _selectedSlotIndex || sub != _selectedSubActionIndex || !ReferenceEquals(context.Config, ConfigManager.CurrentConfig) ||
-                !ReferenceEquals(context.Source.Layer, GestureController.CaptureReleaseLayer(_selectedProfile))) return;
+            var currentProfile = GetSelectedProfile();
+            if (_isUpdatingUi || _isUpdatingFocusUi || context == null || !ReferenceEquals(profile, currentProfile) ||
+                !ReferenceEquals(context.Config, ConfigManager.CurrentConfig) ||
+                !ReferenceEquals(context.Source.Layer, GestureController.CaptureReleaseLayer(currentProfile))) return;
+            if (isFixed)
+            {
+                if (!EditingOuterFixedSlot || _fixedLevel != fixedLevel || _fixedIndices[_fixedLevel] != fixedIndex) return;
+            }
+            else if (isDeep)
+            {
+                if (!HasDeepCanvasContext(currentProfile) || GetDeepCanvasSelectionPath() is not { } curPath ||
+                    deepPath == null || !curPath.SequenceEqual(deepPath)) return;
+            }
+            else if (sector != _selectedSlotIndex || sub != _selectedSubActionIndex) return;
+
             if (GetCurrentFocusActionItem(ensureLocalForEdit: true) is not { IsWheelPortal: true } action) return;
             PortalTargetEditor.ApplyTarget(action, target);
             RecordFocusPropertyChange("EditActionProperty", coalesce: false);

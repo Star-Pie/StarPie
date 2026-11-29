@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -11,8 +14,9 @@ public partial class SettingsWindow
     private int? _fixedInnerLevel;
     private WheelLayer? _twoTierEditorLayer;
     private readonly int[] _fixedIndices = new int[6];
-    private readonly Dictionary<(int Level, int Index), FixedRingSlotDraft> _fixedDrafts = new();
-    private FixedRingSlotDraft? _boundFixedDraft;
+    private (FixedRingMenu Menu, int Level, int Index, FixedRingSlot? Slot)? _boundFixedState;
+    private (FixedRingMenu Menu, int Level, int Index, ActionItem Item)? _fixedTransientSlot;
+    private (FixedRingMenu Menu, int Level, int Index, FixedRingSlot? Slot, int TierCount, bool OldTierWasNull, int OldSlotsLength)? _fixedEditStart;
     private bool _fixedFilling, _fixedBindRequired;
     private bool EditingOuterFixedSlot => _fixedInnerLevel == null && OnFixedCanvas;
     private bool OnFixedCanvas => _fixedLayer != null && _fixedLayer.EffectiveMaxMenuDepth >= 3 &&
@@ -29,6 +33,51 @@ public partial class SettingsWindow
         public void Redo(SettingsWindow window) => window.ApplyFixedChange(Address, Apply);
     }
 
+    internal sealed record FixedSlotEditTransaction(
+        ActionAddress Address,
+        string Description,
+        FixedRingMenu Menu,
+        int Level,
+        int Index,
+        FixedRingSlot? Before,
+        FixedRingSlot? After,
+        int OldTierCount,
+        bool OldTierWasNull,
+        int OldSlotsLength,
+        bool CanCoalesce = false) : IActionTransaction
+    {
+        public int ItemsCount => 2;
+        public bool MatchesContext(WheelProfile? profile, int index) => Address.MatchesContext(profile, index);
+        public bool MatchesContext(string? name, int index) => Address.MatchesContext(name, index);
+
+        public void Undo(SettingsWindow window)
+        {
+            if (window.GetSelectedProfile() is not { } profile || !MatchesContext(profile, profile.ActiveLayerIndex)) return;
+            var layer = Address.LayerInstance;
+            if (layer == null || !ReferenceEquals(layer.ActiveFixedRings, Menu)) return;
+            Menu.SetSlot(Level, Index, Before?.Clone());
+            if (Menu.Tiers.Count > Level - 3 && Menu.Tiers[Level - 3] is { } tier)
+            {
+                if (tier.Slots.Count > OldSlotsLength && tier.Slots.Skip(OldSlotsLength).All(s => s == null))
+                    tier.Slots.RemoveRange(OldSlotsLength, tier.Slots.Count - OldSlotsLength);
+                if (OldTierWasNull && tier.Slots.Count == 0)
+                    Menu.Tiers[Level - 3] = null;
+            }
+            if (Menu.Tiers.Count > OldTierCount && Menu.Tiers.Skip(OldTierCount).All(t => t == null))
+                Menu.Tiers.RemoveRange(OldTierCount, Menu.Tiers.Count - OldTierCount);
+            window.OnFixedSlotTransactionApplied(Level, Index);
+        }
+
+        public void Redo(SettingsWindow window)
+        {
+            if (window.GetSelectedProfile() is not { } profile || !MatchesContext(profile, profile.ActiveLayerIndex)) return;
+            var layer = Address.LayerInstance;
+            if (layer == null || !ReferenceEquals(layer.ActiveFixedRings, Menu)) return;
+            Menu.SetSlot(Level, Index, After?.Clone());
+            window.OnFixedSlotTransactionApplied(Level, Index);
+        }
+    }
+
     private void CommitFixedChange(WheelProfile profile, string label, Action<WheelLayer> revert, Action<WheelLayer> apply, int items = 1)
     {
         var layer = profile.GetActiveLayer();
@@ -41,7 +90,27 @@ public partial class SettingsWindow
     {
         if (GetSelectedProfile() is not { } profile || !address.MatchesContext(profile, profile.ActiveLayerIndex)) return;
         change(address.LayerInstance!);
+        _boundFixedState = null;
+        _fixedTransientSlot = null;
         RefreshMenuDepth(profile);
+        RenderMappingsWheelPreview();
+        UpdateUndoRedoButtonStates();
+        ScheduleAutoSave();
+    }
+
+    internal void OnFixedSlotTransactionApplied(int level, int index)
+    {
+        if (GetSelectedProfile() is not { } profile) return;
+        _boundFixedState = null;
+        _fixedTransientSlot = null;
+        if (OnFixedCanvas && _fixedLayer?.ActiveFixedRings is { } menu)
+        {
+            _fixedInnerLevel = null;
+            _fixedLevel = Math.Clamp(level, 3, _fixedLayer.EffectiveMaxMenuDepth);
+            _fixedIndices[_fixedLevel] = Math.Clamp(index, 0, menu.GetCount(_fixedLevel) - 1);
+        }
+        RefreshMenuDepth(profile);
+        UpdateFocusEditorUi();
         RenderMappingsWheelPreview();
         UpdateUndoRedoButtonStates();
         ScheduleAutoSave();
@@ -79,12 +148,19 @@ public partial class SettingsWindow
         _fixedLayer = layer;
         _fixedLevel = 3;
         Array.Clear(_fixedIndices);
-        _fixedDrafts.Clear();
+        _boundFixedState = null;
+        _fixedTransientSlot = null;
+        _fixedEditStart = null;
     }
 
     private void SelectFixedInnerLevel(int level)
     {
-        if (OnFixedCanvas) _fixedInnerLevel = level;
+        if (OnFixedCanvas)
+        {
+            _fixedInnerLevel = level;
+            _boundFixedState = null;
+            _fixedTransientSlot = null;
+        }
         else if (_fixedLayer != null) CloseFixedCanvas();
     }
 
@@ -116,10 +192,10 @@ public partial class SettingsWindow
         _fixedInnerLevel = null;
         StudioFixedBreadcrumb.Visibility = Visibility.Collapsed;
         _fixedGeometry = null;
-        _fixedDrafts.Clear();
-        _boundFixedDraft = null;
-        FixedEditor.BindAction(null, _ => { });
-        FixedControlsCard.Visibility = FixedSlotCard.Visibility = Visibility.Collapsed;
+        _boundFixedState = null;
+        _fixedTransientSlot = null;
+        _fixedEditStart = null;
+        FixedControlsCard.Visibility = Visibility.Collapsed;
         CanvasTierSelector.Visibility = FocusActionEditorBorder.Visibility = Visibility.Visible;
         MappingsLinkSubActionsBtn.Visibility = Visibility.Visible;
         RefreshMenuDepth(GetSelectedProfile());
@@ -152,15 +228,16 @@ public partial class SettingsWindow
         ClearCanvasHitItems();
         if (_fixedInnerLevel.HasValue)
         {
-            FixedControlsCard.Visibility = FixedSlotCard.Visibility = Visibility.Collapsed;
+            FixedControlsCard.Visibility = Visibility.Collapsed;
             FocusActionEditorBorder.Visibility = CanvasTierSelector.Visibility = MappingsLinkSubActionsBtn.Visibility = Visibility.Visible;
             FixedOpenCanvas.Visibility = Visibility.Visible;
             MappingsCanvasInstructionsText.Text = I18n.T("MappingsCanvasInstructions");
             DrawFixedWheel(profile, layer, menu);
             return true;
         }
-        FixedControlsCard.Visibility = FixedSlotCard.Visibility = Visibility.Visible;
-        FocusActionEditorBorder.Visibility = Visibility.Collapsed;
+        FixedControlsCard.Visibility = Visibility.Visible;
+        FocusActionEditorBorder.Visibility = Visibility.Visible;
+        DeepCanvasEditorCard.Visibility = Visibility.Collapsed;
         CanvasTierSelector.Visibility = MappingsLinkSubActionsBtn.Visibility = FocusSubActionsBorder.Visibility = Visibility.Collapsed;
         FixedOpenCanvas.Visibility = Visibility.Collapsed;
         MappingsCanvasInstructionsText.Text = I18n.T(ConfigManager.CurrentConfig.EnableMultiTier ? "FixedGuide" : "FixedGuideDisabled");
@@ -173,9 +250,6 @@ public partial class SettingsWindow
             FixedLevel.SelectedItem = _fixedLevel;
             FixedCount.ItemsSource = Enumerable.Range(4, FixedRingMenu.MaximumCount(_fixedLevel) - 3);
             FixedCount.SelectedItem = count;
-            int used = Enumerable.Range(0, count).Count(i => menu.GetSlot(_fixedLevel, i) != null);
-            FixedOccupancy.Text = I18n.TF("FixedSlotsSummary", used, count - used,
-                FixedRingMenu.RecommendedCount(_fixedLevel), FixedRingMenu.MaximumCount(_fixedLevel));
             FixedDisplayLabel.Text = I18n.T("FixedDisplay");
             FixedDisplay.ItemsSource = new[] { I18n.T("FixedAll"), I18n.T("FixedStep") };
             FixedDisplay.SelectedIndex = menu.AlwaysVisible ? 0 : 1;
@@ -184,36 +258,141 @@ public partial class SettingsWindow
             FixedRedo.Content = I18n.T("FocusRedoSubActionsBtnText");
             FixedUndo.IsEnabled = _transactionHistory.CanUndo(profile, profile.ActiveLayerIndex);
             FixedRedo.IsEnabled = _transactionHistory.CanRedo(profile, profile.ActiveLayerIndex);
-            BindFixedSlot(menu, index);
+            RefreshFixedSlotSummaryControls(menu, _fixedLevel, index);
+            var saved = menu.GetSlot(_fixedLevel, index);
+            if (_fixedBindRequired || _boundFixedState is not { } bound ||
+                !ReferenceEquals(bound.Menu, menu) || bound.Level != _fixedLevel || bound.Index != index ||
+                !ReferenceEquals(bound.Slot, saved))
+            {
+                _fixedBindRequired = false;
+                UpdateFocusEditorUi();
+            }
         }
         finally { _fixedFilling = false; }
         DrawFixedWheel(profile, layer, menu);
         return true;
     }
 
-    private void BindFixedSlot(FixedRingMenu menu, int index)
+    private void RefreshFixedSlotSummaryControls(FixedRingMenu menu, int level, int index)
     {
-        var key = (_fixedLevel, index);
-        if (!_fixedDrafts.TryGetValue(key, out var draft) || !draft.Matches(menu, _fixedLevel, index))
-            _fixedDrafts[key] = draft = new FixedRingSlotDraft(menu, _fixedLevel, index);
-        FixedTitle.Text = I18n.TF("CanvasEditLevel", _fixedLevel, (index + 1).ToString("00"));
-        FixedApply.Content = I18n.T("FixedApply");
-        FixedNext.Content = I18n.T("FixedNext");
-        FixedClear.Content = I18n.T("FixedClear");
-        FixedClear.IsEnabled = menu.GetSlot(_fixedLevel, index) != null;
-        FixedNext.IsEnabled = FixedRingSlotDraft.NextEmpty(menu, _fixedLevel, index) >= 0;
-        FixedApply.IsEnabled = !string.IsNullOrWhiteSpace(draft.Action.Name);
-        if (!ReferenceEquals(_boundFixedDraft, draft) || _fixedBindRequired)
+        int count = menu.GetCount(level);
+        int used = Enumerable.Range(0, count).Count(i => menu.GetSlot(level, i) != null);
+        if (FixedOccupancy != null)
         {
-            _boundFixedDraft = draft;
-            _fixedBindRequired = false;
-            FixedEditor.BindAction(draft.Action, edited =>
-            {
-                if (!CurrentFixedDraft(draft)) return;
-                draft.Action = edited;
-                FixedApply.IsEnabled = !string.IsNullOrWhiteSpace(edited.Name);
-            }, allowEmptyAction: true, portalContext: CreatePortalEditorContext(_fixedProfile), deferPortalIdentity: true);
+            FixedOccupancy.Text = I18n.TF("FixedSlotsSummary", used, count - used,
+                FixedRingMenu.RecommendedCount(level), FixedRingMenu.MaximumCount(level));
         }
+        if (FixedNext != null)
+        {
+            FixedNext.Content = I18n.T("FixedNext");
+            FixedNext.IsEnabled = FixedRingSlotDraft.NextEmpty(menu, level, index) >= 0;
+        }
+        if (FixedClear != null)
+        {
+            FixedClear.Content = I18n.T("FixedClear");
+            FixedClear.IsEnabled = menu.GetSlot(level, index) != null;
+        }
+        if (MappingsCurrentEditIndicator != null)
+        {
+            string? slotName = menu.GetSlot(level, index)?.Action?.Name;
+            MappingsCurrentEditIndicator.Text = !string.IsNullOrWhiteSpace(slotName)
+                ? slotName
+                : I18n.TF("CanvasEditLevel", level, $"{index + 1:D2}");
+        }
+    }
+
+    private ActionItem GetOrCreateTransientFixedEmptyItem(FixedRingMenu menu, int level, int index)
+    {
+        if (_fixedTransientSlot is { } existing && ReferenceEquals(existing.Menu, menu) &&
+            existing.Level == level && existing.Index == index)
+        {
+            return existing.Item;
+        }
+        var fresh = new ActionItem { Name = "", Type = "Hotkey", Parameter = "" };
+        _fixedTransientSlot = (menu, level, index, fresh);
+        return fresh;
+    }
+
+    private ActionItem? GetFixedFocusActionItem(bool ensureLocalForEdit)
+    {
+        if (!EditingOuterFixedSlot || _fixedLayer?.ActiveFixedRings is not { } menu) return null;
+        int level = _fixedLevel;
+        int index = _fixedIndices[level];
+        var saved = menu.GetSlot(level, index);
+        if (!ensureLocalForEdit)
+        {
+            return saved?.Action ?? GetOrCreateTransientFixedEmptyItem(menu, level, index);
+        }
+        if (saved != null) return saved.Action;
+        ActionItem item = (_fixedTransientSlot is { } existing && ReferenceEquals(existing.Menu, menu) &&
+            existing.Level == level && existing.Index == index)
+            ? existing.Item
+            : new ActionItem { Name = "", Type = "Hotkey", Parameter = "" };
+        _fixedTransientSlot = null;
+        var created = new FixedRingSlot { Action = item, ParentIndex = null };
+        menu.SetSlot(level, index, created);
+        return created.Action;
+    }
+
+    private void CaptureFixedEditStart()
+    {
+        if (!EditingOuterFixedSlot || _fixedLayer?.ActiveFixedRings is not { } menu)
+        {
+            _fixedEditStart = null;
+            return;
+        }
+        int level = _fixedLevel;
+        int index = _fixedIndices[level];
+        int tierCount = menu.Tiers.Count;
+        var oldTier = menu.Tiers.ElementAtOrDefault(level - 3);
+        int oldSlotsLength = oldTier?.Slots.Count ?? 0;
+        _fixedEditStart = (menu, level, index, menu.GetSlot(level, index)?.Clone(), tierCount, oldTier == null, oldSlotsLength);
+    }
+
+    private void RecordFixedFocusPropertyChange(string description, bool coalesce)
+    {
+        if (!EditingOuterFixedSlot || _fixedProfile == null || _fixedLayer?.ActiveFixedRings is not { } menu) return;
+        int level = _fixedLevel;
+        int index = _fixedIndices[level];
+        var current = menu.GetSlot(level, index);
+        if (_fixedEditStart is not { } start || !ReferenceEquals(start.Menu, menu) || start.Level != level || start.Index != index)
+        {
+            CaptureFixedEditStart();
+            return;
+        }
+        var before = start.Slot;
+        var after = current?.Clone();
+        if (AreFixedSlotsEquivalent(before, after)) return;
+
+        var address = new ActionAddress(_fixedProfile.ProcessName, _fixedProfile.ActiveLayerIndex, -1, null,
+            GetProfileInstanceId(_fixedProfile), _fixedLayer);
+        var tx = new FixedSlotEditTransaction(address, description, menu, level, index,
+            before?.Clone(), after?.Clone(), start.TierCount, start.OldTierWasNull, start.OldSlotsLength, coalesce);
+        if (coalesce)
+            _transactionHistory.PushOrCoalesce(tx);
+        else
+            _transactionHistory.Push(tx);
+
+        _boundFixedState = (menu, level, index, current);
+        int tierCount = menu.Tiers.Count;
+        var tier = menu.Tiers.ElementAtOrDefault(level - 3);
+        _fixedEditStart = (menu, level, index, after?.Clone(), tierCount, tier == null, tier?.Slots.Count ?? 0);
+
+        UpdateUndoRedoButtonStates();
+        RefreshFixedSlotSummaryControls(menu, level, index);
+        RefreshStudioAppearance();
+        RefreshStudioBranchTools(_fixedProfile);
+        if (before == null && after != null)
+        {
+            RenderMappingsWheelPreview();
+        }
+    }
+
+    private static bool AreFixedSlotsEquivalent(FixedRingSlot? a, FixedRingSlot? b)
+    {
+        if (a == null && b == null) return true;
+        if (a == null || b == null) return false;
+        return a.ParentIndex == b.ParentIndex && AreActionItemsEquivalent(a.Action, b.Action);
     }
 
     private static IEnumerable<(int Primary, int Child, ActionItem Root, ActionItem Action)> SecondaryParents(WheelProfile profile, bool includeVacant = false)
@@ -238,10 +417,6 @@ public partial class SettingsWindow
         return GetCanvasRoot(profile, index);
     }
 
-    private bool CurrentFixedDraft(FixedRingSlotDraft draft) =>
-        EditingOuterFixedSlot && ReferenceEquals(draft, _boundFixedDraft) &&
-        draft.Matches(_fixedLayer!.ActiveFixedRings, _fixedLevel, _fixedIndices[_fixedLevel]);
-
     private bool CanEditFixedControls => !_fixedFilling && _isUiInitialized && !_isUpdatingUi &&
         _fixedProfile != null && ReferenceEquals(_fixedProfile, GetSelectedProfile()) &&
         ReferenceEquals(GestureController.CaptureReleaseLayer(_fixedProfile), _fixedLayer) && _fixedLayer?.ActiveFixedRings != null;
@@ -255,6 +430,8 @@ public partial class SettingsWindow
         ExitBatchModeUi();
         _fixedLevel = level;
         _fixedIndices[level] = index;
+        _boundFixedState = null;
+        _fixedTransientSlot = null;
         RenderMappingsWheelPreview();
     }
 
@@ -288,27 +465,29 @@ public partial class SettingsWindow
         if (index >= 0) SelectFixedSlot(_fixedLevel, index);
     }
 
-    private void FixedApply_Click(object sender, RoutedEventArgs e)
-    {
-        if (_boundFixedDraft is not { } draft || !CurrentFixedDraft(draft) || draft.MakeSlot() is not { } slot) return;
-        if (slot.Action.IsWheelPortal && slot.Action.PortalTarget is { TargetLayerId: null } portal &&
-            PortalReferenceAnalyzer.Resolve(ConfigManager.CurrentConfig.Profiles, _fixedProfile!, portal) is { } destination)
-            portal.TargetLayerId = destination.Layer.EnsureLayerId();
-        WriteFixedSlot(slot);
-    }
-
     private void FixedClear_Click(object sender, RoutedEventArgs e)
     {
-        if (_boundFixedDraft is { } draft && CurrentFixedDraft(draft)) WriteFixedSlot(null);
+        if (!CanEditFixedControls || !EditingOuterFixedSlot) return;
+        WriteFixedSlot(null);
     }
 
     private void WriteFixedSlot(FixedRingSlot? slot)
     {
         int level = _fixedLevel, index = _fixedIndices[level];
-        var before = _fixedLayer!.ActiveFixedRings!.GetSlot(level, index);
+        var menu = _fixedLayer!.ActiveFixedRings!;
+        var before = menu.GetSlot(level, index);
         if (before?.ParentIndex == slot?.ParentIndex && AreActionItemsEquivalent(before?.Action, slot?.Action)) return;
+        int tierCount = menu.Tiers.Count;
+        var oldTier = menu.Tiers.ElementAtOrDefault(level - 3);
+        int oldSlotsLength = oldTier?.Slots.Count ?? 0;
         var saved = before?.Clone();
-        CommitFixedChange(_fixedProfile!, slot == null ? "FixedClear" : "FixedApply",
-            l => l.FixedRings!.SetSlot(level, index, saved?.Clone()), l => l.FixedRings!.SetSlot(level, index, slot?.Clone()), 2);
+        var next = slot?.Clone();
+        var address = new ActionAddress(_fixedProfile!.ProcessName, _fixedProfile.ActiveLayerIndex, -1, null,
+            GetProfileInstanceId(_fixedProfile), _fixedLayer);
+        var tx = new FixedSlotEditTransaction(address, slot == null ? "FixedClear" : "FixedApply",
+            menu, level, index, saved, next, tierCount, oldTier == null, oldSlotsLength);
+        _transactionHistory.Push(tx);
+        menu.SetSlot(level, index, next?.Clone());
+        OnFixedSlotTransactionApplied(level, index);
     }
 }
