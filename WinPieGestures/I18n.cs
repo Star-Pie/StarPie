@@ -1861,6 +1861,8 @@ public static string FormatKeyName(string? keyStr, uint vkCode = 0)
 		Add("FixedNext", "下一个空位", "下一個空位", "Next empty slot", "次の空きスロット");
 		Add("FixedEmpty", "空位", "空位", "Empty", "空き");
 		Add("FixedClear", "清空扇区", "清空扇區", "Clear slot", "スロットを空にする");
+		Add("FixedLevelTagFormat", "第 {0} 级扇区", "第 {0} 級扇區", "Level {0} Sector", "第 {0} 階層セクター");
+		Add("FixedSlotSubtitle", "点击左侧轮盘选中外圈槽位，或在下方直接配置动作", "點擊左側輪盤選取外圈槽位，或在下方直接設定動作", "Click an outer-ring slot on the wheel or configure its action below", "左のホイールで外周スロットを選択するか、下でアクションを設定します");
 		Add("FixedGuideDisabled", "多级轮盘已在触发设置中关闭，可继续编辑此布局。", "多級輪盤已在觸發設定中關閉，可繼續編輯此佈局。", "Multi-tier wheels are disabled in Trigger Settings. You can still edit this layout.", "トリガー設定で多階層ホイールが無効です。この配置は引き続き編集できます。");
 		Add("FixedGuide", "点击任意位置配置扇区。逐级展开时，移动光标即可显示附近的已配置扇区。", "點擊任意位置設定扇區。逐級展開時，移動游標即可顯示附近已設定的扇區。", "Select any slot to configure it. In progressive mode, move the pointer near configured slots to reveal them.", "空きスロットも選んで設定できます。段階表示では、ポインターを近づけると設定済みのスロットが表示されます。");
 		Add("CanvasMainWheel", "主轮盘", "主輪盤", "Main wheel", "メインホイール");

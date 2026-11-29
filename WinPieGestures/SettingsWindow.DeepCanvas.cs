@@ -18,14 +18,15 @@ public partial class SettingsWindow
 	private int[]? _deepBoundPath;
 	private ActionItem? _deepBoundNode;
 	private bool _deepBoundInherited;
+	private bool _deepBindRequired;
 
 	private void SelectCanvasSubAction(int slot, int index) => SelectSubAction(slot, index);
 
 	private void OpenLegacyCanvasBranch(int slot, int index)
 	{
-        var current = GetSelectedProfile();
-        if (current == null || GetCanvasNode(GetCanvasRoot(current, slot), [slot, index])?.IsWheelPortal == true) return;
-        ShowStudioActionInspector();
+		var current = GetSelectedProfile();
+		if (current == null || GetCanvasNode(GetCanvasRoot(current, slot), [slot, index])?.IsWheelPortal == true) return;
+		ShowStudioActionInspector();
 		SelectSubAction(slot, index);
 		var profile = GetSelectedProfile();
 		var layer = profile?.GetActiveLayer();
@@ -34,6 +35,8 @@ public partial class SettingsWindow
 		_deepCanvasLayer = layer;
 		_deepCanvasParent = [slot, index];
 		_deepCanvasChild = null;
+		_deepBoundPath = null;
+		_deepBoundNode = null;
 		RenderMappingsWheelPreview();
 	}
 
@@ -46,9 +49,9 @@ public partial class SettingsWindow
 		_deepCanvasLayer = null;
 		_deepBoundPath = null;
 		_deepBoundNode = null;
+		_deepBindRequired = false;
 		_deepBindingVersion++;
 		DeepCanvasEditorCard.Visibility = Visibility.Collapsed;
-		DeepCanvasEditor.BindAction(null, _ => { });
 		FocusActionEditorBorder.Visibility = Visibility.Visible;
 		CanvasTierSelector.Visibility = Visibility.Visible;
 		DeepCanvasBreadcrumb.Children.Clear();
@@ -63,6 +66,11 @@ public partial class SettingsWindow
 		_selectedSlotIndex == path[0] && _selectedSubActionIndex == path[1] &&
 		MappingsViewModeCanvasRadio.IsChecked == true;
 
+	private int[]? GetDeepCanvasSelectionPath() =>
+		_deepCanvasParent is not { Length: >= 2 } path
+			? null
+			: (_deepCanvasChild is int child ? [..path, child] : path);
+
 	private static ActionItem? GetCanvasNode(ActionItem? root, IReadOnlyList<int> path)
 	{
 		for (int i = 1; i < path.Count; i++)
@@ -75,6 +83,24 @@ public partial class SettingsWindow
 
 	private static ActionItem? GetCanvasRoot(WheelProfile profile, int slot) =>
 		(uint)slot < (uint)profile.Actions.Count ? profile.GetEffectiveAction(slot) ?? profile.Actions[slot] : null;
+
+	private ActionItem? GetDeepFocusActionItem(WheelProfile profile, bool ensureLocalForEdit)
+	{
+		if (!HasDeepCanvasContext(profile) || GetDeepCanvasSelectionPath() is not { } selection) return null;
+		if (!ensureLocalForEdit)
+		{
+			return GetCanvasNode(GetCanvasRoot(profile, selection[0]), selection);
+		}
+		var localRoot = EnsureLocalPrimaryActionForEdit(profile, selection[0]);
+		var node = GetCanvasNode(localRoot, selection);
+		if (node != null)
+		{
+			_deepBoundNode = node;
+			_deepBoundInherited = false;
+			_deepBoundPath = selection;
+		}
+		return node;
+	}
 
 	private bool RenderActiveDeepCanvas(WheelProfile profile)
 	{
@@ -116,9 +142,11 @@ public partial class SettingsWindow
 		if (selected == null) { CloseDeepCanvas(); return false; }
 
 		ClearCanvasHitItems();
-		FocusActionEditorBorder.Visibility = Visibility.Collapsed;
+		FixedControlsCard.Visibility = Visibility.Collapsed;
+		FocusActionEditorBorder.Visibility = Visibility.Visible;
 		DeepCanvasEditorCard.Visibility = Visibility.Visible;
 		CanvasTierSelector.Visibility = Visibility.Collapsed;
+		FocusSubActionsBorder.Visibility = Visibility.Collapsed;
 		DeepCanvasBreadcrumb.Visibility = Visibility.Visible;
 		MappingsCanvasInstructionsText.Text = I18n.T("CanvasBranchGuide");
 		DeepCanvasTitle.Text = I18n.TF("CanvasEditLevel", selection.Length, selected.Name);
@@ -145,15 +173,16 @@ public partial class SettingsWindow
 			AddDeepBreadcrumb(ancestor.Name, i + 1);
 		}
 		bool inherited = root!.IsInherited;
-		if (_deepBoundPath == null || !_deepBoundPath.SequenceEqual(selection) || inherited != _deepBoundInherited ||
+		if (_deepBindRequired || _deepBoundPath == null || !_deepBoundPath.SequenceEqual(selection) || inherited != _deepBoundInherited ||
 			!(inherited ? AreActionItemsEquivalent(_deepBoundNode, selected) : ReferenceEquals(_deepBoundNode, selected)))
 		{
+			_deepBindRequired = false;
 			_deepBoundPath = selection;
 			_deepBoundNode = selected;
 			_deepBoundInherited = inherited;
-			int version = ++_deepBindingVersion;
-			DeepCanvasEditor.BindAction(selected, edited => ApplyCanvasEdit(profile, selection, version, edited),
-				portalContext: CreatePortalEditorContext(profile));
+			_deepBindingVersion++;
+			UpdateFocusEditorUi();
+			ResetFocusEditSnapshot();
 		}
 		DrawDeepCanvasBranch(profile, path, node, _deepCanvasChild);
 		return true;
@@ -193,7 +222,7 @@ public partial class SettingsWindow
 
 	private void SelectDeepCanvasChild(int index)
 	{
-        ShowStudioActionInspector();
+		ShowStudioActionInspector();
 		var profile = GetSelectedProfile();
 		if (!HasDeepCanvasContext(profile) || _deepCanvasParent is not { } path) return;
 		var node = GetCanvasNode(GetCanvasRoot(profile!, path[0]), path);
@@ -235,7 +264,8 @@ public partial class SettingsWindow
 		value.IsInherited = false;
 		parent.SubActions[i] = value;
 		_deepBoundInherited = false;
-		_deepBoundNode = value;
+		_deepBoundNode = null;
+		_deepBindRequired = true;
 		FinishDeepCanvasEdit(profile, selection[0], before);
 	}
 

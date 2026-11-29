@@ -18,10 +18,13 @@ public partial class SettingsWindow
         FocusActionPanelHost.Children.Add(combo);
         combo.SelectionChanged += (_, _) =>
         {
-            if (_isUpdatingUi || combo.SelectedValue is not string id) return;
+            if (_isUpdatingUi || _isUpdatingFocusUi || combo.SelectedValue is not string id) return;
             var current = GetCurrentFocusActionItem(ensureLocalForEdit: true);
             if (current == null || current.Type != "ActionPanel") return;
-            current.Parameter = id; ConfigManager.SaveConfig();
+            current.Parameter = id;
+            RecordFocusPropertyChange("EditActionProperty", coalesce: false);
+            RenderMappingsWheelPreview();
+            ScheduleAutoSave();
         };
         var manage = ActionPanelUi.Button(ActionPanelUi.T("Manage"), () =>
         {
@@ -30,7 +33,13 @@ public partial class SettingsWindow
             {
                 var current = GetCurrentFocusActionItem(ensureLocalForEdit: true);
                 if (current?.Type == "ActionPanel" && editor.SelectedSchemeId != null)
-                { current.Parameter = editor.SelectedSchemeId; ConfigManager.SaveConfig(); RefreshActionPanelSettings(current); }
+                {
+                    current.Parameter = editor.SelectedSchemeId;
+                    RecordFocusPropertyChange("EditActionProperty", coalesce: false);
+                    RefreshActionPanelSettings(current);
+                    RenderMappingsWheelPreview();
+                    ScheduleAutoSave();
+                }
             }
         });
         manage.HorizontalAlignment = HorizontalAlignment.Left;

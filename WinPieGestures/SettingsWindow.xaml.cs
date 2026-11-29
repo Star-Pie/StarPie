@@ -3423,6 +3423,9 @@ public partial class SettingsWindow : Window
 
 		// Group 5: Focus Editor Action Types & Dynamic Panels
 		if (FocusActionTypeLabel != null) FocusActionTypeLabel.Text = I18n.T("FocusActionTypeLabel");
+		if (FocusTextLabel != null) FocusTextLabel.Text = I18n.T("TextResultTypeText");
+		if (FixedNext != null) FixedNext.Content = I18n.T("FixedNext");
+		if (FixedClear != null) FixedClear.Content = I18n.T("FixedClear");
 		if (FocusRestoreInheritBtn != null) { FocusRestoreInheritBtn.Content = I18n.T("FocusRestoreInheritBtnText"); FocusRestoreInheritBtn.ToolTip = I18n.T("FocusRestoreInheritBtnToolTip"); }
 		if (FocusTestActionBtn != null) FocusTestActionBtn.Content = I18n.T("FocusTestActionBtnText");
 		if (TogglePauseHotkeysBtn != null) { TogglePauseHotkeysBtn.Content = I18n.T("TogglePauseHotkeysBtnText"); TogglePauseHotkeysBtn.ToolTip = I18n.T("TogglePauseHotkeysBtnToolTip"); }
@@ -4195,6 +4198,7 @@ public partial class SettingsWindow : Window
 		if (_deepCanvasParent != null || EditingOuterFixedSlot)
 		{
 			_fixedBindRequired = true;
+			_deepBindRequired = true;
 			_deepBoundPath = null;
 			RenderMappingsWheelPreview();
 		}
@@ -5936,6 +5940,15 @@ public partial class SettingsWindow : Window
 
 	private void FocusPrevSlotBtn_Click(object sender, RoutedEventArgs e)
 	{
+		if (EditingOuterFixedSlot && _fixedLayer?.ActiveFixedRings is { } fixedMenu)
+		{
+			int fixedCount = fixedMenu.GetCount(_fixedLevel);
+			if (fixedCount > 0)
+			{
+				SelectFixedSlot(_fixedLevel, (_fixedIndices[_fixedLevel] - 1 + fixedCount) % fixedCount);
+			}
+			return;
+		}
 		if (_selectedSubActionIndex.HasValue && _selectedSlotIndex >= 0)
 		{
 			WheelProfile? profile = _selectedProfile ?? ConfigManager.CurrentConfig?.Profiles.FirstOrDefault();
@@ -5968,6 +5981,15 @@ public partial class SettingsWindow : Window
 
 	private void FocusNextSlotBtn_Click(object sender, RoutedEventArgs e)
 	{
+		if (EditingOuterFixedSlot && _fixedLayer?.ActiveFixedRings is { } fixedMenu)
+		{
+			int fixedCount = fixedMenu.GetCount(_fixedLevel);
+			if (fixedCount > 0)
+			{
+				SelectFixedSlot(_fixedLevel, (_fixedIndices[_fixedLevel] + 1) % fixedCount);
+			}
+			return;
+		}
 		if (_selectedSubActionIndex.HasValue && _selectedSlotIndex >= 0)
 		{
 			WheelProfile? profile = _selectedProfile ?? ConfigManager.CurrentConfig?.Profiles.FirstOrDefault();
@@ -6043,9 +6065,10 @@ public partial class SettingsWindow : Window
 
 	private ActionItem? GetCurrentFocusActionItem(bool ensureLocalForEdit = false)
 	{
-		if (EditingOuterFixedSlot) return null;
+		if (EditingOuterFixedSlot) return GetFixedFocusActionItem(ensureLocalForEdit);
 		WheelProfile? profile = _selectedProfile ?? ConfigManager.CurrentConfig?.Profiles.FirstOrDefault();
 		if (profile == null) return null;
+		if (HasDeepCanvasContext(profile)) return GetDeepFocusActionItem(profile, ensureLocalForEdit);
 		if (_selectedSlotIndex == -1)
 		{
 			// 中心动作同时存在于旧版根属性和当前活跃层。先确保层结构存在，
@@ -6123,8 +6146,10 @@ public partial class SettingsWindow : Window
 			WheelProfile profile = _selectedProfile ?? ConfigManager.CurrentConfig?.Profiles.FirstOrDefault() ?? new WheelProfile();
 			int sectorCount = profile.SectorCount > 0 ? profile.SectorCount : 8;
 			string[] directions = ResolveDirectionNames(sectorCount);
+			bool isFixed = EditingOuterFixedSlot;
+			bool isDeep = !isFixed && HasDeepCanvasContext(profile);
 
-			ActionItem? primaryAction = (_selectedSlotIndex >= 0 && profile.Actions != null && _selectedSlotIndex < profile.Actions.Count) ? profile.Actions[_selectedSlotIndex] : null;
+			ActionItem? primaryAction = (!isFixed && !isDeep && _selectedSlotIndex >= 0 && profile.Actions != null && _selectedSlotIndex < profile.Actions.Count) ? profile.Actions[_selectedSlotIndex] : null;
 
 			bool isGlobalProfile = string.Equals(profile.ProcessName, "Global", StringComparison.OrdinalIgnoreCase);
 			bool inheritanceEnabled = ConfigManager.CurrentConfig?.EnableGlobalInheritance == true;
@@ -6133,7 +6158,18 @@ public partial class SettingsWindow : Window
 			ActionItem? effectiveInheritedAction = null;
 			if (!isGlobalProfile && inheritanceEnabled)
 			{
-				if (_selectedSlotIndex == -1)
+				if (isFixed)
+				{
+					// 固定外圈槽位直接编辑所在层级，不使用一级全局继承覆盖。
+				}
+				else if (isDeep)
+				{
+					if (GetDeepCanvasSelectionPath() is { Length: > 0 } deepPath && GetCanvasRoot(profile, deepPath[0])?.IsInherited == true)
+					{
+						isInherited = true;
+					}
+				}
+				else if (_selectedSlotIndex == -1)
 				{
 					if (!profile.EnableCenterAction || !WheelProfile.IsActionConfigured(profile.CenterAction))
 					{
@@ -6174,10 +6210,10 @@ public partial class SettingsWindow : Window
 				}
 			}
 
-			bool hasAnySubActions = primaryAction?.InlineSubActions is { Count: > 0 } ||
+			bool hasAnySubActions = !isFixed && !isDeep && (primaryAction?.InlineSubActions is { Count: > 0 } ||
                 (isInherited && (_selectedSubActionIndex.HasValue ? effectiveInheritedAction != null :
-                    effectiveInheritedAction?.InlineSubActions is { Count: > 0 }));
-			bool isTier2NoSubActions = (MappingsTier2SegmentRadio?.IsChecked == true && _selectedSlotIndex >= 0 &&
+                    effectiveInheritedAction?.InlineSubActions is { Count: > 0 })));
+			bool isTier2NoSubActions = !isFixed && !isDeep && (MappingsTier2SegmentRadio?.IsChecked == true && _selectedSlotIndex >= 0 &&
 				primaryAction?.IsWheelPortal != true && !hasAnySubActions);
 
 			if (FocusSlotInheritedBadge != null)
@@ -6187,7 +6223,7 @@ public partial class SettingsWindow : Window
 
 			if (FocusRestoreInheritBtn != null)
 			{
-				bool hasLocalOverride = (!isGlobalProfile && !isInherited && (_selectedSlotIndex == -1 ? (profile.EnableCenterAction && WheelProfile.IsActionConfigured(profile.CenterAction)) : (primaryAction != null && WheelProfile.IsActionConfigured(primaryAction))));
+				bool hasLocalOverride = !isFixed && !isDeep && (!isGlobalProfile && !isInherited && (_selectedSlotIndex == -1 ? (profile.EnableCenterAction && WheelProfile.IsActionConfigured(profile.CenterAction)) : (primaryAction != null && WheelProfile.IsActionConfigured(primaryAction))));
 				FocusRestoreInheritBtn.Visibility = hasLocalOverride ? Visibility.Visible : Visibility.Collapsed;
 			}
 
@@ -6195,7 +6231,60 @@ public partial class SettingsWindow : Window
 
 			UpdateFocusActionUnavailableHint(displayItem);
 
-			if (_selectedSlotIndex == -1)
+			if (isFixed)
+			{
+				int slotIdx = (_fixedLevel >= 0 && _fixedLevel < _fixedIndices.Length) ? _fixedIndices[_fixedLevel] : 0;
+				if (_fixedLayer?.ActiveFixedRings is { } activeMenu && _fixedLevel >= 3)
+				{
+					_boundFixedState = (activeMenu, _fixedLevel, slotIdx, activeMenu.GetSlot(_fixedLevel, slotIdx));
+					CaptureFixedEditStart();
+				}
+				if (FocusSlotBadgeBorder != null) FocusSlotBadgeBorder.Background = (System.Windows.Media.Brush)FindResource("AccentPrimaryBrush");
+				if (FocusSlotBadgeText != null) FocusSlotBadgeText.Text = $"{slotIdx + 1:D2}";
+				if (FocusSlotTitleText != null) FocusSlotTitleText.Text = I18n.TF("CanvasEditLevel", _fixedLevel, $"{slotIdx + 1:D2}");
+				if (FocusSlotTagText != null) FocusSlotTagText.Text = I18n.TF("FixedLevelTagFormat", _fixedLevel);
+				if (FocusSlotSubtitleText != null) FocusSlotSubtitleText.Text = I18n.T("FixedSlotSubtitle");
+				if (FocusBackToParentBtn != null) FocusBackToParentBtn.Visibility = Visibility.Collapsed;
+				if (FocusPrevSlotBtn != null) FocusPrevSlotBtn.Visibility = Visibility.Visible;
+				if (FocusNextSlotBtn != null) FocusNextSlotBtn.Visibility = Visibility.Visible;
+				if (FixedNext != null) FixedNext.Visibility = Visibility.Visible;
+				if (FixedClear != null) FixedClear.Visibility = Visibility.Visible;
+				if (FocusCenterCoreBtn != null) FocusCenterCoreBtn.Visibility = Visibility.Collapsed;
+				if (FocusCenterCoreBanner != null) FocusCenterCoreBanner.Visibility = Visibility.Collapsed;
+				if (CenterPatternPriorityTip != null) CenterPatternPriorityTip.Visibility = Visibility.Collapsed;
+				if (FocusTier2EmptyNoticeBorder != null) FocusTier2EmptyNoticeBorder.Visibility = Visibility.Collapsed;
+				if (FocusSubActionsBorder != null) FocusSubActionsBorder.Visibility = Visibility.Collapsed;
+				if (FocusNameAndIconBorder != null) FocusNameAndIconBorder.Visibility = Visibility.Visible;
+				if (FocusActionTypeAndParamsBorder != null) FocusActionTypeAndParamsBorder.Visibility = Visibility.Visible;
+			}
+			else if (isDeep)
+			{
+				int[] deepPath = GetDeepCanvasSelectionPath()!;
+				int deepLevel = deepPath.Length;
+				if (FocusSlotBadgeBorder != null) FocusSlotBadgeBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(168, 85, 247));
+				if (FocusSlotBadgeText != null) FocusSlotBadgeText.Text = $"{deepLevel}";
+				if (FocusSlotTitleText != null) FocusSlotTitleText.Text = I18n.TF("CanvasEditLevel", deepLevel, displayItem.Name ?? "");
+				if (FocusSlotTagText != null) FocusSlotTagText.Text = I18n.TF("FixedLevelTagFormat", deepLevel);
+				if (FocusSlotSubtitleText != null)
+				{
+					FocusSlotSubtitleText.Text = isInherited
+						? string.Format(I18n.T("FocusSlotPrimarySubtitleInherited"), displayItem.Name)
+						: I18n.T("FixedSlotSubtitle");
+				}
+				if (FocusBackToParentBtn != null) FocusBackToParentBtn.Visibility = Visibility.Collapsed;
+				if (FocusPrevSlotBtn != null) FocusPrevSlotBtn.Visibility = Visibility.Collapsed;
+				if (FocusNextSlotBtn != null) FocusNextSlotBtn.Visibility = Visibility.Collapsed;
+				if (FixedNext != null) FixedNext.Visibility = Visibility.Collapsed;
+				if (FixedClear != null) FixedClear.Visibility = Visibility.Collapsed;
+				if (FocusCenterCoreBtn != null) FocusCenterCoreBtn.Visibility = Visibility.Collapsed;
+				if (FocusCenterCoreBanner != null) FocusCenterCoreBanner.Visibility = Visibility.Collapsed;
+				if (CenterPatternPriorityTip != null) CenterPatternPriorityTip.Visibility = Visibility.Collapsed;
+				if (FocusTier2EmptyNoticeBorder != null) FocusTier2EmptyNoticeBorder.Visibility = Visibility.Collapsed;
+				if (FocusSubActionsBorder != null) FocusSubActionsBorder.Visibility = Visibility.Collapsed;
+				if (FocusNameAndIconBorder != null) FocusNameAndIconBorder.Visibility = Visibility.Visible;
+				if (FocusActionTypeAndParamsBorder != null) FocusActionTypeAndParamsBorder.Visibility = Visibility.Visible;
+			}
+			else if (_selectedSlotIndex == -1)
 			{
 				// Center Core
 				if (FocusSlotBadgeBorder != null) FocusSlotBadgeBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(245, 158, 11));
@@ -6209,6 +6298,11 @@ public partial class SettingsWindow : Window
 						: I18n.T("FocusSlotCenterCoreSubtitleDefault");
 				}
 				if (FocusBackToParentBtn != null) FocusBackToParentBtn.Visibility = Visibility.Collapsed;
+				if (FocusPrevSlotBtn != null) FocusPrevSlotBtn.Visibility = Visibility.Visible;
+				if (FocusNextSlotBtn != null) FocusNextSlotBtn.Visibility = Visibility.Visible;
+				if (FixedNext != null) FixedNext.Visibility = Visibility.Collapsed;
+				if (FixedClear != null) FixedClear.Visibility = Visibility.Collapsed;
+				if (FocusCenterCoreBtn != null) FocusCenterCoreBtn.Visibility = Visibility.Visible;
 				if (FocusCenterCoreBanner != null) FocusCenterCoreBanner.Visibility = Visibility.Visible;
 				if (EnableCenterActionCheckBox != null) EnableCenterActionCheckBox.IsChecked = profile.EnableCenterAction;
 				if (FocusSubActionsBorder != null) FocusSubActionsBorder.Visibility = Visibility.Collapsed;
@@ -6231,6 +6325,11 @@ public partial class SettingsWindow : Window
 				if (FocusSlotTagText != null) FocusSlotTagText.Text = I18n.T("FocusSlotTier2EmptyTag");
 				if (FocusSlotSubtitleText != null) FocusSlotSubtitleText.Text = I18n.T("FocusSlotTier2EmptySubtitle");
 				if (FocusBackToParentBtn != null) FocusBackToParentBtn.Visibility = Visibility.Visible;
+				if (FocusPrevSlotBtn != null) FocusPrevSlotBtn.Visibility = Visibility.Visible;
+				if (FocusNextSlotBtn != null) FocusNextSlotBtn.Visibility = Visibility.Visible;
+				if (FixedNext != null) FixedNext.Visibility = Visibility.Collapsed;
+				if (FixedClear != null) FixedClear.Visibility = Visibility.Collapsed;
+				if (FocusCenterCoreBtn != null) FocusCenterCoreBtn.Visibility = Visibility.Visible;
 				if (FocusCenterCoreBanner != null) FocusCenterCoreBanner.Visibility = Visibility.Collapsed;
 				if (CenterPatternPriorityTip != null) CenterPatternPriorityTip.Visibility = Visibility.Collapsed;
 				if (FocusTier2EmptyNoticeBorder != null) FocusTier2EmptyNoticeBorder.Visibility = Visibility.Visible;
@@ -6250,6 +6349,11 @@ public partial class SettingsWindow : Window
 				if (FocusSlotTagText != null) FocusSlotTagText.Text = string.Format(I18n.T("FocusSlotTier2SubActionTagFormat"), _selectedSlotIndex + 1, parentDir);
 				if (FocusSlotSubtitleText != null) FocusSlotSubtitleText.Text = I18n.T("FocusSlotTier2SubActionSubtitle");
 				if (FocusBackToParentBtn != null) FocusBackToParentBtn.Visibility = Visibility.Visible;
+				if (FocusPrevSlotBtn != null) FocusPrevSlotBtn.Visibility = Visibility.Visible;
+				if (FocusNextSlotBtn != null) FocusNextSlotBtn.Visibility = Visibility.Visible;
+				if (FixedNext != null) FixedNext.Visibility = Visibility.Collapsed;
+				if (FixedClear != null) FixedClear.Visibility = Visibility.Collapsed;
+				if (FocusCenterCoreBtn != null) FocusCenterCoreBtn.Visibility = Visibility.Visible;
 				if (FocusCenterCoreBanner != null) FocusCenterCoreBanner.Visibility = Visibility.Collapsed;
 				if (CenterPatternPriorityTip != null) CenterPatternPriorityTip.Visibility = Visibility.Collapsed;
 				if (FocusTier2EmptyNoticeBorder != null) FocusTier2EmptyNoticeBorder.Visibility = Visibility.Collapsed;
@@ -6273,6 +6377,11 @@ public partial class SettingsWindow : Window
 						: I18n.T("FocusSlotPrimarySubtitleDefault");
 				}
 				if (FocusBackToParentBtn != null) FocusBackToParentBtn.Visibility = Visibility.Collapsed;
+				if (FocusPrevSlotBtn != null) FocusPrevSlotBtn.Visibility = Visibility.Visible;
+				if (FocusNextSlotBtn != null) FocusNextSlotBtn.Visibility = Visibility.Visible;
+				if (FixedNext != null) FixedNext.Visibility = Visibility.Collapsed;
+				if (FixedClear != null) FixedClear.Visibility = Visibility.Collapsed;
+				if (FocusCenterCoreBtn != null) FocusCenterCoreBtn.Visibility = Visibility.Visible;
 				if (FocusCenterCoreBanner != null) FocusCenterCoreBanner.Visibility = Visibility.Collapsed;
 				if (CenterPatternPriorityTip != null) CenterPatternPriorityTip.Visibility = Visibility.Collapsed;
 				if (FocusTier2EmptyNoticeBorder != null) FocusTier2EmptyNoticeBorder.Visibility = Visibility.Collapsed;
@@ -6330,7 +6439,15 @@ public partial class SettingsWindow : Window
 			}
 
 			// Action Type & Panels
-			string type = !string.IsNullOrEmpty(displayItem.Type) ? displayItem.Type : "Hotkey";
+			string rawType = !string.IsNullOrEmpty(displayItem.Type) ? displayItem.Type : "Hotkey";
+			string type = rawType switch
+			{
+				"String" => "Text",
+				"OpenFolder" => "Folder",
+				"ScreenOcr" => "Ocr",
+				"Url" => "WebUrl",
+				_ => rawType
+			};
 			bool isWindowManager = type == "Tile" || type == "ToggleTopmost" || type == "MoveMonitor" || type == "WindowOpacity" || type == "SwitchWindow";
 			if (FocusActionTypeComboBox != null)
 			{
@@ -6355,6 +6472,7 @@ public partial class SettingsWindow : Window
 			}
 
 			if (FocusHotkeyPanel != null) FocusHotkeyPanel.Visibility = type == "Hotkey" ? Visibility.Visible : Visibility.Collapsed;
+			if (FocusTextPanel != null) FocusTextPanel.Visibility = type == "Text" ? Visibility.Visible : Visibility.Collapsed;
 			if (FocusLaunchPlacementCheckBox != null)
 			{
 				FocusLaunchPlacementCheckBox.Visibility = LaunchMonitorPlacement.IsSupportedAction(displayItem) ? Visibility.Visible : Visibility.Collapsed;
@@ -6480,6 +6598,7 @@ public partial class SettingsWindow : Window
 
 			// Parameters
 			if (FocusHotkeyRecorder != null) FocusHotkeyRecorder.HotkeyText = displayItem.Parameter ?? "";
+			if (FocusTextParameterTextBox != null) FocusTextParameterTextBox.Text = displayItem.Parameter ?? "";
 			if (FocusLaunchPathTextBox != null) FocusLaunchPathTextBox.Text = displayItem.Parameter ?? "";
 			if (FocusLaunchArgsTextBox != null) FocusLaunchArgsTextBox.Text = displayItem.Arguments ?? "";
 			if (FocusWebUrlTextBox != null) FocusWebUrlTextBox.Text = displayItem.Parameter ?? "";
@@ -7043,6 +7162,7 @@ public partial class SettingsWindow : Window
 		if (item == null || !PluginActionBinding.Apply(item, fullId)) return;
 		RecordFocusPropertyChange("EditActionProperty", coalesce: false);
 		UpdateFocusEditorUi();
+		RenderMappingsWheelPreview();
 		ScheduleAutoSave();
 	}
 
@@ -8176,7 +8296,7 @@ public partial class SettingsWindow : Window
 	{
 		if (FocusActionTypeComboBox == null) return;
 		bool isSimple = string.Equals(ConfigManager.CurrentConfig?.ConfigMode, "Simple", StringComparison.OrdinalIgnoreCase);
-		var allTypes = ActionTypeCatalog.BuildAggregatedActionTypes(includePortal: _selectedSlotIndex >= 0);
+		var allTypes = ActionTypeCatalog.BuildAggregatedActionTypes(includePortal: EditingOuterFixedSlot || HasDeepCanvasContext(GetSelectedProfile()) || _selectedSlotIndex >= 0);
 		List<ActionTypeItem> targetList;
 		if (isSimple)
 		{
@@ -8199,6 +8319,16 @@ public partial class SettingsWindow : Window
 			{
 				Tag = PluginActionBinding.TypeName,
 				DisplayText = "🔌 " + I18n.T("ActionTypePluginShort"),
+			});
+		}
+
+		if (string.Equals(currentTag, "Text", StringComparison.OrdinalIgnoreCase) &&
+		    !targetList.Any(t => string.Equals(t.Tag, "Text", StringComparison.OrdinalIgnoreCase)))
+		{
+			targetList.Insert(0, new ActionTypeItem
+			{
+				Tag = "Text",
+				DisplayText = I18n.T("TextResultTypeText"),
 			});
 		}
 
@@ -8320,7 +8450,8 @@ public partial class SettingsWindow : Window
 		ActionItem? item = GetCurrentFocusActionItem(ensureLocalForEdit: true);
 		if (item != null && FocusActionTypeComboBox.SelectedValue is string newType && !string.IsNullOrWhiteSpace(newType))
 		{
-			if (string.Equals(item.Type, newType, StringComparison.OrdinalIgnoreCase))
+			string normalizedCurrent = string.Equals(item.Type, "String", StringComparison.OrdinalIgnoreCase) ? "Text" : item.Type;
+			if (string.Equals(normalizedCurrent, newType, StringComparison.OrdinalIgnoreCase))
 			{
 				return;
 			}
@@ -8667,9 +8798,12 @@ public partial class SettingsWindow : Window
 	private void FocusTestActionBtn_Click(object sender, RoutedEventArgs e)
 	{
 		ActionItem? item = GetCurrentFocusActionItem();
-		if (item != null)
+		if (item != null && !string.Equals(item.Type, "None", StringComparison.OrdinalIgnoreCase))
 		{
-			ActionExecutor.ExecuteForTesting(item);
+			ActionExecutor.ExecuteForTesting(
+				(EditingOuterFixedSlot || HasDeepCanvasContext(GetSelectedProfile()))
+					? item.CloneWithoutSubActions()
+					: item);
 		}
 	}
 
@@ -8967,7 +9101,7 @@ public partial class SettingsWindow : Window
 
 	private void FocusHotkeyRecorder_HotkeyChanged(object? sender, string newKey)
 	{
-		if (_isUpdatingUi || _isUpdatingFocusUi || _deepCanvasParent != null || EditingOuterFixedSlot) return;
+		if (_isUpdatingUi || _isUpdatingFocusUi) return;
 		var current = GetCurrentFocusActionItem();
 		if (current == null || current.Parameter == (newKey ?? "")) return;
 		var item = GetCurrentFocusActionItem(ensureLocalForEdit: true);
@@ -9193,6 +9327,19 @@ public partial class SettingsWindow : Window
 		ScheduleAutoSave();
 	}
 
+	private void FocusTextParameterTextBox_TextChanged(object sender, TextChangedEventArgs e)
+	{
+		if (_isUpdatingFocusUi || _isUpdatingUi || !_isUiInitialized) return;
+		ActionItem? item = GetCurrentFocusActionItem(ensureLocalForEdit: true);
+		if (item != null)
+		{
+			item.Parameter = FocusTextParameterTextBox.Text;
+			RecordFocusPropertyChange("EditActionProperty", coalesce: true);
+			RenderMappingsWheelPreview();
+			ScheduleAutoSave();
+		}
+	}
+
 	private void FocusFolderPathTextBox_TextChanged(object sender, TextChangedEventArgs e)
 	{
 		if (_isUpdatingFocusUi || _isUpdatingUi || !_isUiInitialized) return;
@@ -9257,7 +9404,8 @@ public partial class SettingsWindow : Window
 	{
 		if (_isUpdatingFocusUi || _isUpdatingUi || !_isUiInitialized) return;
 		var item = GetCurrentFocusActionItem(ensureLocalForEdit: true);
-		if (_selectedSlotIndex == -1 && _selectedProfile is { } profile &&
+		if (!EditingOuterFixedSlot && !HasDeepCanvasContext(_selectedProfile) &&
+			_selectedSlotIndex == -1 && _selectedProfile is { } profile &&
 			profile.GetEffectiveCenterAction() is { IsInherited: true } inherited &&
 			LaunchMonitorPlacement.IsSupportedAction(inherited))
 		{

@@ -14,13 +14,14 @@ public partial class SettingsWindow
         (GetSelectedProfile() is { } profile && IsStudioBranch(profile));
 
     private ActionItem? BranchItem(WheelProfile profile) =>
-        EditingOuterFixedSlot && _boundFixedDraft is { } draft && CurrentFixedDraft(draft) ? draft.Action : StudioAppearanceTarget(profile);
+        EditingOuterFixedSlot ? GetFixedFocusActionItem(ensureLocalForEdit: false) : StudioAppearanceTarget(profile);
 
     private void RefreshStudioBranchTools(WheelProfile profile)
     {
         if (!_studioReady) return;
         bool show = IsStudioBranch(profile);
-        StudioBranchTools.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        // FocusActionEditorBorder provides the unified Test/Copy/Paste/Undo/Redo toolbar for all levels.
+        StudioBranchTools.Visibility = Visibility.Collapsed;
         if (!show) return;
         var item = BranchItem(profile);
         StudioBranchCopy.IsEnabled = WheelProfile.IsActionConfigured(item) || !string.IsNullOrWhiteSpace(item?.Name);
@@ -51,7 +52,7 @@ public partial class SettingsWindow
             MappingsCurrentEditIndicator.Text = I18n.T("StudioPasteSingle");
             return true;
         }
-        if (EditingOuterFixedSlot && _boundFixedDraft is { } draft && CurrentFixedDraft(draft))
+        if (EditingOuterFixedSlot)
         {
             var menu = profile.GetActiveLayer().ActiveFixedRings!;
             var saved = menu.GetSlot(_fixedLevel, _fixedIndices[_fixedLevel]);
@@ -140,7 +141,7 @@ public partial class SettingsWindow
             StudioAppearanceTarget(profile) is not { } item || (item.LayoutMode ?? "Inherit") == mode) return;
         if (EditingOuterFixedSlot)
         {
-            var copy = _fixedLayer!.ActiveFixedRings!.GetSlot(_fixedLevel, _fixedIndices[_fixedLevel])!.Clone();
+            if (_fixedLayer?.ActiveFixedRings?.GetSlot(_fixedLevel, _fixedIndices[_fixedLevel])?.Clone() is not { } copy) return;
             copy.Action.LayoutMode = mode;
             WriteFixedSlot(copy);
         }
