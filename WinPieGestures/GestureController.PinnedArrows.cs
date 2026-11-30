@@ -12,7 +12,7 @@ public partial class GestureController
         PinnedNavBindings Bindings, uint TriggerKey, uint LayerKey);
 
     private sealed record PinnedArrowFocus(long Gesture, long LayerRequest, long PortalEpoch, long PointerVersion,
-        DeepPage? Page, PinnedArrowAddress Address);
+        DeepPage? Page, PinnedArrowAddress Address, bool AwaitingReveal = false);
 
     private volatile PinnedArrowFrame? _pinnedArrowFrame;
     private PinnedArrowFocus? _pinnedArrowFocus;
@@ -42,17 +42,36 @@ public partial class GestureController
         var frame = new PinnedArrowFrame(window, window.Dispatcher, gesture, Interlocked.Read(ref _layerSwitchSequence),
             portalEpoch, revision, target.Hwnd, _deepPage, slots, PinnedNavBindings.FromConfig(config), triggerKey, layerKey);
         _pinnedArrowFrame = frame;
-        var focus = GetPinnedArrowFocus(frame, Interlocked.Read(ref _pinnedArrowPointerVersion));
-        window.SetPinnedArrowSelection(PinnedArrowNavigation.IndexOf(slots, focus) >= 0 ? focus : null);
+        var focusState = GetPinnedArrowFocusState(frame, Interlocked.Read(ref _pinnedArrowPointerVersion));
+        if (focusState != null)
+        {
+            if (PinnedArrowNavigation.IndexOf(slots, focusState.Address) >= 0)
+            {
+                if (focusState.AwaitingReveal)
+                    Interlocked.CompareExchange(ref _pinnedArrowFocus, focusState with { AwaitingReveal = false }, focusState);
+                window.SetPinnedArrowSelection(focusState.Address);
+            }
+            else
+            {
+                window.SetPinnedArrowSelection(null);
+            }
+        }
+        else
+        {
+            window.SetPinnedArrowSelection(null);
+        }
     }
 
-    private PinnedArrowAddress? GetPinnedArrowFocus(PinnedArrowFrame frame, long pointerVersion)
+    private PinnedArrowFocus? GetPinnedArrowFocusState(PinnedArrowFrame frame, long pointerVersion)
     {
         var focus = Volatile.Read(ref _pinnedArrowFocus);
         return focus?.Gesture == frame.Gesture && focus.LayerRequest == frame.LayerRequest &&
             focus.PortalEpoch == frame.PortalEpoch && focus.PointerVersion == pointerVersion &&
-            ReferenceEquals(focus.Page, frame.Page) ? focus.Address : null;
+            ReferenceEquals(focus.Page, frame.Page) ? focus : null;
     }
+
+    private PinnedArrowAddress? GetPinnedArrowFocus(PinnedArrowFrame frame, long pointerVersion) =>
+        GetPinnedArrowFocusState(frame, pointerVersion)?.Address;
 
     private bool IsCurrentPinnedArrowFrame(PinnedArrowFrame frame) =>
         ReferenceEquals(frame, _pinnedArrowFrame) && _pinState.Presented && _pinState.TriggerReleased &&
@@ -90,9 +109,22 @@ public partial class GestureController
             !frame.Window.MainGrid.IsVisible || frame.Window.MainGrid.Opacity <= 0 ||
             WheelFocusSwitcher.GetForegroundWindowSafe() != frame.Target) return;
 
-        var previous = GetPinnedArrowFocus(frame, pointerVersion) ?? frame.Window.PinnedArrowPointerSelection;
+        var keyboardFocus = GetPinnedArrowFocusState(frame, pointerVersion);
+        var previous = keyboardFocus?.Address ?? frame.Window.PinnedArrowPointerSelection;
         int current = PinnedArrowNavigation.IndexOf(frame.Slots, previous);
+        if (keyboardFocus is { AwaitingReveal: true } && current < 0) return;
+
         int index = PinnedArrowNavigation.Next(frame.Slots, current, key);
+        if (frame.Page == null && current >= 0 && ConfigManager.CurrentConfig.EnableMultiTier)
+        {
+            var currentSlot = frame.Slots[current];
+            int visibleNextLevel = index >= 0 ? frame.Slots[index].Address.Level : -1;
+            if (PinnedArrowNavigation.ShouldPreferHiddenOuterTier(currentSlot.Center, currentSlot.Address.Level, visibleNextLevel, key) &&
+                TryExpandHiddenOuterTier(frame, currentSlot, key, pointerVersion))
+            {
+                return;
+            }
+        }
         if (index < 0) return;
 
         var focus = new PinnedArrowFocus(frame.Gesture, frame.LayerRequest, frame.PortalEpoch,
@@ -105,6 +137,80 @@ public partial class GestureController
         }
         // Presentation updates only; pointer release geometry stays untouched until Confirm or left-click.
         frame.Window.SetPinnedArrowSelection(focus.Address);
+    }
+
+    private bool TryExpandHiddenOuterTier(PinnedArrowFrame frame, PinnedArrowSlot currentSlot, uint key, long pointerVersion)
+    {
+        var candidates = new List<PinnedArrowSlot>();
+        if (currentSlot.Address.Level == 1)
+        {
+            frame.Window.AppendHiddenSecondaryArrowCandidates(currentSlot.Address.Index, candidates);
+            int best = PinnedArrowNavigation.BestHiddenOuterCandidate(currentSlot.Center, key,
+                System.Runtime.InteropServices.CollectionsMarshal.AsSpan(candidates), requireRadialCone: false);
+            if (best >= 0)
+            {
+                var target = candidates[best];
+                var pending = new PinnedArrowFocus(frame.Gesture, frame.LayerRequest, frame.PortalEpoch,
+                    pointerVersion, frame.Page, target.Address, AwaitingReveal: true);
+                Volatile.Write(ref _pinnedArrowFocus, pending);
+                if (!IsCurrentPinnedArrowFrame(frame) || pointerVersion != Interlocked.Read(ref _pinnedArrowPointerVersion))
+                {
+                    Interlocked.CompareExchange(ref _pinnedArrowFocus, null, pending);
+                    return false;
+                }
+                lock (_uiUpdateSync)
+                {
+                    if (!IsCurrentPinnedArrowFrame(frame) || !_isGestureActive)
+                    {
+                        Interlocked.CompareExchange(ref _pinnedArrowFocus, null, pending);
+                        return false;
+                    }
+                    _pinExpandedParent = currentSlot.Address.Index;
+                }
+                frame.Window.RevealFixedSecondary(currentSlot.Address.Index);
+                if (_fixedSession != null) PublishSecondaryVisuals(frame.Window);
+                return true;
+            }
+        }
+
+        PinnedArrowSlot? chosenOuter = null;
+        FixedRingVisibility nextVisibility = default;
+        lock (_uiUpdateSync)
+        {
+            if (!IsCurrentPinnedArrowFrame(frame) || !_isGestureActive ||
+                _fixedSession is not { Presented: true, Persistent: false } session ||
+                !session.IsCurrent(_activeProfile))
+            {
+                return false;
+            }
+            for (int targetLevel = Math.Max(3, currentSlot.Address.Level + 1); targetLevel <= session.Rows.Length; targetLevel++)
+            {
+                candidates.Clear();
+                session.AppendHiddenOuterArrowCandidates(targetLevel, candidates);
+                int best = PinnedArrowNavigation.BestHiddenOuterCandidate(currentSlot.Center, key,
+                    System.Runtime.InteropServices.CollectionsMarshal.AsSpan(candidates), requireRadialCone: true);
+                if (best < 0) continue;
+                var target = candidates[best];
+                if (session.RevealForKeyboard(target.Center, target.Address.Level, target.Address.Index, currentSlot.Address))
+                {
+                    chosenOuter = target;
+                    nextVisibility = session.Visibility;
+                    break;
+                }
+            }
+        }
+
+        if (chosenOuter is not { } outer) return false;
+        var outerPending = new PinnedArrowFocus(frame.Gesture, frame.LayerRequest, frame.PortalEpoch,
+            pointerVersion, frame.Page, outer.Address, AwaitingReveal: true);
+        Volatile.Write(ref _pinnedArrowFocus, outerPending);
+        if (!IsCurrentPinnedArrowFrame(frame) || pointerVersion != Interlocked.Read(ref _pinnedArrowPointerVersion))
+        {
+            Interlocked.CompareExchange(ref _pinnedArrowFocus, null, outerPending);
+            return false;
+        }
+        frame.Window.UpdateFixedRings(nextVisibility, default);
+        return true;
     }
 
     private void ConfirmPinnedArrow(PinnedArrowFrame frame, long pointerVersion)

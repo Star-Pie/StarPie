@@ -150,6 +150,7 @@ public class WheelProfile : INotifyPropertyChanged
 		// that layer must not silently transfer a hidden trigger to its successor.
 		if (index == 0) ActivationTrigger = null;
 		layer.ActivationTrigger = null;
+		LayerHierarchyHelper.PromoteChildrenOnDelete(this, layer);
 		Layers.RemoveAt(index);
 		ActiveLayerIndex = Math.Clamp(ActiveLayerIndex - (index <= ActiveLayerIndex ? 1 : 0), 0, Layers.Count - 1);
 		SyncRootPropertiesFromActiveLayer();

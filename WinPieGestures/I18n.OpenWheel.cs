@@ -49,6 +49,7 @@ public static partial class I18n
         add("PortalParentModeCustom", "自定义标记图形 (支持星形/配色/图标/图片)", "自訂標記圖形 (支援星形/配色/圖示/圖片)", "Custom marker shape (star, color, icon or image)", "カスタムマーカー（星形・配色・アイコン・画像）");
         add("PortalParentModeOutline", "简约轮廓圆环", "簡約輪廓圓環", "Minimal outline circle", "シンプルな輪郭円");
         add("PortalTrailShowBeam", "显示父子轮盘连接引导线", "顯示父子輪盤連接引導線", "Show connector line between wheels", "ホイール間の接続ラインを表示");
+        add("PortalTrailBeamColorLabel", "引导线颜色:", "引導線顏色:", "Line color:", "ライン色:");
         add("PortalFadeOpacityValue", "淡出透明度 · {0}%", "淡出透明度 · {0}%", "Fade opacity · {0}%", "フェード不透明度 · {0}%");
         add("PortalFadeHighlightHint", "按住或划入父扇区展开子轮后，原轮盘仍保持隐约可见并微亮提示展开来源。", "按住或劃入父扇區展開子輪後，原輪盤仍保持隱約可見並微亮提示展開來源。", "Ancestors remain faintly visible with a subtle highlight on the expanded sector.", "展開元の親ホイールと選択セクターをほのかに表示し続けます。");
         add("PortalCustomShapeLabel", "自定义标记形状:", "自訂標記形狀:", "Marker shape:", "マーカー形状:");
@@ -71,7 +72,7 @@ public static partial class I18n
         add("PortalCustomImageClear", "清除", "清除", "Clear", "クリア");
         add("PortalCustomPreviewLabel", "实时效果预览", "即時效果預覽", "Live preview", "プレビュー");
         add("SettingsSearchPortalTriggerWords", "链式轮盘 OpenWheel 划穿 停留 外沿相切 光标 退回 Esc", "鏈式輪盤 OpenWheel 劃穿 停留 外沿相切 游標 返回 Esc", "linked wheel portal open wheel cross dwell tangent cursor step back esc", "連結ホイール オープン 展開 通過 滞留 外側 ポインター 戻る Esc");
-        add("SettingsSearchPortalAppearanceWords", "链式轮盘 父轮盘 中心圆 淡出 残影 四角星 自定义形状 图片 连线", "鏈式輪盤 父輪盤 中心圓 淡出 殘影 四角星 自訂形狀 圖片 連線", "parent wheel portal core faded star custom shape icon image beam", "親ホイール 連結 中心コア フェード 四芒星 カスタム 形状 アイコン 画像 ライン");
+        add("SettingsSearchPortalAppearanceWords", "链式轮盘 父轮盘 中心圆 淡出 残影 四角星 自定义形状 图片 连线 引导线颜色", "鏈式輪盤 父輪盤 中心圓 淡出 殘影 四角星 自訂形狀 圖片 連線 引導線顏色", "parent wheel portal core faded star custom shape icon image beam color line color", "親ホイール 連結 中心コア フェード 四芒星 カスタム 形状 アイコン 画像 ライン ライン色");
         add("PinnedNavKeysTitle", "定格轮盘键盘导航与确认键", "定格輪盤鍵盤導覽與確認鍵", "Pinned wheel keyboard navigation & confirm", "固定ホイールのキーボード操作と決定");
         add("PinnedNavKeysDesc", "定格呼出轮盘后，可用方向键切换高亮扇区并按确认键触发或展开；点击下方任一键帽可录入其他单键替换。", "定格呼出輪盤後，可用方向鍵切換高亮扇區並按確認鍵觸發或展開；點擊下方任一鍵帽可錄入其他單鍵替換。", "After pinning a wheel, move selection with directional keys and press Confirm to trigger or open. Click any keycap to replace it.", "固定ホイール表示中に方向キーで選択を移動し、決定キーで実行または展開できます。キートップをクリックして任意の単一キーに変更できます。");
         add("PinnedNavKeyUpRole", "上选", "上選", "Up", "上");

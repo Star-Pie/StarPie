@@ -90,6 +90,7 @@ internal sealed class PortalReferenceAnalyzer
             if (source.Layers[i].LayerId is { Length: > 0 } oldId && clone.Layers[i].LayerId is { } newId)
                 ids.TryAdd(oldId, newId);
         if (ids.Count == 0) return;
+        LayerHierarchyHelper.RemapClonedParentIds(source, clone, ids);
 
         foreach (var layer in clone.Layers)
             foreach (var (action, _) in StoredActions(layer))

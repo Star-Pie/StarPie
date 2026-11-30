@@ -23,6 +23,7 @@ public partial class SettingsWindow
 
     private SettingsSearchTarget[] CreateSettingsSearchTargets() =>
     [
+        new(0, "InlineDescSearchTitle", InlineDescriptionsToggleBtn, "SettingsSearchInlineDescWords"),
         new(0, "TriggerSceneRecorder", TriggerRecorderTitleText, "SettingsSearchTriggerWords", "TriggerSceneCommonTab", ShowSearchTriggerCommon),
         new(0, "TriggerSceneInvocation", TriggerInvocationTitle, "SettingsSearchInvocationWords", "TriggerSceneCommonTab", ShowSearchTriggerCommon),
         new(0, "TriggerSceneDistance", ThresholdSlider, null, "TriggerSceneCommonTab", ShowSearchTriggerCommon, TriggerInvocationTitle),

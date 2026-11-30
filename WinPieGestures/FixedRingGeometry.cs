@@ -162,6 +162,10 @@ internal sealed partial class FixedRingGeometry
         return (GetShape(2, address, _rootCount * 3), GetCenter(2, address, _rootCount * 3));
     }
 
+    internal Point SecondaryCenter(AppConfig config, int root, int child, int count) => IsHoneycomb
+        ? GetCenter(2, root * 3 + child, _rootCount * 3)
+        : LegacyRingGeometry.SecondaryCenter(config, _rootCount, root, child, count, config.WheelRadius, config.InnerRadius);
+
     private (double Thickness, double Gap) Tier(int level) => level switch
     {
         4 => _fourth,

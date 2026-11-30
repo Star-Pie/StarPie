@@ -213,6 +213,8 @@ public partial class SettingsWindow
             PopulatePortalAppearanceCombos();
             PortalParentVisualModeCombo.SelectedValue = config.EffectivePortalParentVisualMode;
             PortalTrailShowBeamToggle.IsChecked = config.PortalTrailShowBeam;
+            PortalTrailBeamColorTextBox.Text = config.PortalTrailBeamColor ?? "";
+            UpdateColorPreviewBorder(PortalTrailBeamColorPreview, PortalTrailBeamColorTextBox.Text);
             PortalFadeOpacitySlider.Value = Math.Round(config.EffectivePortalFadeOpacity * 100);
             PortalCustomShapeCombo.SelectedValue = config.EffectivePortalCustomShape;
             PortalCustomSizeSlider.Value = Math.Round(config.EffectivePortalCustomSizeDip);
@@ -239,6 +241,9 @@ public partial class SettingsWindow
         PortalAppearanceDescText.Text = I18n.T("PortalAppearanceDesc");
         PortalParentModeLabelText.Text = I18n.T("PortalParentModeLabel");
         PortalTrailShowBeamToggle.Content = I18n.T("PortalTrailShowBeam");
+        PortalTrailBeamColorLabelText.Text = I18n.T("PortalTrailBeamColorLabel");
+        PortalTrailBeamColorTextBox.ToolTip = I18n.T("PortalCustomColorAuto");
+        PortalTrailBeamColorResetBtn.Content = I18n.T("PortalCustomReset");
         PortalFadeHighlightHintText.Text = I18n.T("PortalFadeHighlightHint");
         PortalCustomShapeLabelText.Text = I18n.T("PortalCustomShapeLabel");
         PortalCustomFillLabelText.Text = I18n.T("PortalCustomFillLabel");
@@ -284,6 +289,8 @@ public partial class SettingsWindow
     private void RefreshPortalAppearanceReadouts(AppConfig config)
     {
         string mode = config.EffectivePortalParentVisualMode;
+        if (PortalTrailBeamColorRow != null)
+            PortalTrailBeamColorRow.Visibility = config.PortalTrailShowBeam ? Visibility.Visible : Visibility.Collapsed;
         PortalFadeSettingsPanel.Visibility = mode == "FadedWheel" ? Visibility.Visible : Visibility.Collapsed;
         PortalCustomSettingsPanel.Visibility = mode == "CustomMarker" ? Visibility.Visible : Visibility.Collapsed;
         PortalFadeOpacityValueText.Text = I18n.TF("PortalFadeOpacityValue", Math.Round(config.EffectivePortalFadeOpacity * 100));
@@ -343,11 +350,14 @@ public partial class SettingsWindow
         if (ConfigManager.CurrentConfig is not { } config || PortalCustomFillTextBox == null) return;
         string fillHex = PortalCustomFillTextBox.Text.Trim();
         string borderHex = PortalCustomBorderTextBox.Text.Trim();
+        string beamHex = PortalTrailBeamColorTextBox?.Text.Trim() ?? "";
         UpdateColorPreviewBorder(PortalCustomFillPreview, fillHex);
         UpdateColorPreviewBorder(PortalCustomBorderPreview, borderHex);
+        if (PortalTrailBeamColorPreview != null) UpdateColorPreviewBorder(PortalTrailBeamColorPreview, beamHex);
         if (_isUpdatingUi) return;
         config.PortalCustomFillColor = fillHex;
         config.PortalCustomBorderColor = borderHex;
+        config.PortalTrailBeamColor = beamHex;
         RefreshPortalCustomPreview(config);
         ConfigManager.MarkConfigurationChanged();
         ScheduleAutoSave();
@@ -358,6 +368,7 @@ public partial class SettingsWindow
         if (ConfigManager.CurrentConfig is not { } config || sender is not FrameworkElement { Tag: string tag }) return;
         if (tag == "Fill") PortalCustomFillTextBox.Text = "";
         else if (tag == "Border") PortalCustomBorderTextBox.Text = "";
+        else if (tag == "Beam" && PortalTrailBeamColorTextBox != null) PortalTrailBeamColorTextBox.Text = "";
         RefreshPortalCustomPreview(config);
     }
 

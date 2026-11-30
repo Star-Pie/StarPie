@@ -700,12 +700,15 @@
                 Width="34" Height="34" Padding="0" Style="{StaticResource ModernButtonStyle}" Click="SettingsSearchButton_Click">
           <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="15" Text="&#xE721;" />
         </Button>
-        <Border HorizontalAlignment="Right" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal">
-            <RadioButton Name="ConfigModeSimpleRadio" Content="💡 简单模式" GroupName="ConfigModeGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" IsChecked="True" Checked="ConfigModeRadio_Checked" />
-            <RadioButton Name="ConfigModeProRadio" Content="⚙️ 高级模式" GroupName="ConfigModeGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" Margin="4,0,0,0" Checked="ConfigModeRadio_Checked" />
-          </StackPanel>
-        </Border>
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Name="InlineDescriptionsToggleBtn" Style="{StaticResource ModernButtonStyle}" Height="30" Padding="10,0" Margin="0,0,8,0" VerticalAlignment="Center" Click="InlineDescriptionsToggleBtn_Click" />
+          <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Name="ConfigModeSimpleRadio" Content="💡 简单模式" GroupName="ConfigModeGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" IsChecked="True" Checked="ConfigModeRadio_Checked" />
+              <RadioButton Name="ConfigModeProRadio" Content="⚙️ 高级模式" GroupName="ConfigModeGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" Margin="4,0,0,0" Checked="ConfigModeRadio_Checked" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </Grid>
 
       <Border Name="SettingsSearchPanel" Grid.Row="1" Panel.ZIndex="5" Visibility="Collapsed"
@@ -2792,7 +2795,22 @@
                     <TextBlock Name="PortalParentModeLabelText" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                     <ComboBox Name="PortalParentVisualModeCombo" Style="{StaticResource FlatComboBoxStyle}" DisplayMemberPath="DisplayText" SelectedValuePath="Tag" Height="34" Margin="0,0,0,10" SelectionChanged="PortalAppearanceOptionChanged" />
 
-                    <CheckBox Name="PortalTrailShowBeamToggle" Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,10" Click="PortalAppearanceOptionChanged" />
+                    <CheckBox Name="PortalTrailShowBeamToggle" Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,8" Click="PortalAppearanceOptionChanged" />
+
+                    <Grid Name="PortalTrailBeamColorRow" Margin="0,0,0,10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="68" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Name="PortalTrailBeamColorLabelText" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                      <TextBox Name="PortalTrailBeamColorTextBox" Grid.Column="1" Height="28" Margin="0,0,6,0" TextChanged="PortalCustomColorTextChanged" />
+                      <Button Name="PickPortalTrailBeamColorBtn" Grid.Column="2" Width="28" Height="28" Padding="0" Margin="0,0,4,0" Tag="PortalTrailBeamColor" Style="{StaticResource ModernButtonStyle}" Click="PickCustomColor_Click">
+                        <Border Name="PortalTrailBeamColorPreview" Width="20" Height="20" CornerRadius="3" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1" />
+                      </Button>
+                      <Button Name="PortalTrailBeamColorResetBtn" Grid.Column="3" Height="28" Padding="8,0" Tag="Beam" Style="{StaticResource ModernButtonStyle}" Click="ResetPortalCustomColor_Click" />
+                    </Grid>
 
                     <StackPanel Name="PortalFadeSettingsPanel" Visibility="Collapsed" Margin="0,0,0,4">
                       <TextBlock Name="PortalFadeOpacityValueText" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />

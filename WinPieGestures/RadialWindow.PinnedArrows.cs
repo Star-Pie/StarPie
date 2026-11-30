@@ -147,6 +147,30 @@ public partial class RadialWindow
         _pinnedArrowSlotsChanged(next);
     }
 
+    internal void AppendHiddenSecondaryArrowCandidates(int parentSector, List<PinnedArrowSlot> candidates)
+    {
+        Dispatcher.VerifyAccess();
+        var config = ConfigManager.CurrentConfig;
+        if (!config.EnableMultiTier || _allSubTiersActive || _activeSubTierParentSector == parentSector ||
+            _profile == null || (uint)parentSector >= (uint)_profile.SectorCount)
+            return;
+        ActionItem? root = DisplayedRoot(parentSector);
+        var subActions = root?.InlineSubActions;
+        if (subActions == null || subActions.Count == 0) return;
+        int limit = config.SubmenuStyle == "Fan" ? Math.Min(FanSubmenuSlotCount, subActions.Count) : subActions.Count;
+        for (int child = 0; child < limit; child++)
+        {
+            if (!(_configuredGestureSlots?.Contains((2, FixedRingMenu.SecondaryKey(parentSector, child))) ??
+                WheelProfile.IsActionConfigured(subActions[child])))
+                continue;
+            Point center = FixedGeometry is { } fg
+                ? fg.SecondaryCenter(config, parentSector, child, subActions.Count)
+                : LegacyRingGeometry.SecondaryCenter(config, _profile.SectorCount, parentSector, child, subActions.Count,
+                    _outerRadius, _innerRadius);
+            candidates.Add(new(new(2, child, parentSector), center));
+        }
+    }
+
     private Point PinnedArrowCenter(Path path, FrameworkElement? content)
     {
         if (content != null)

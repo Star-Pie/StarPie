@@ -36,6 +36,7 @@ internal static class Program
             VerifySectorFill();
             VerifySessionGates();
             VerifyEnterConfirmation();
+            VerifyProgressiveKeyboardExpansion();
         }
         else if (args[2] == "prepare-manual") PrepareManualProfile();
         else throw new ArgumentException("Unknown probe mode.");
@@ -70,6 +71,31 @@ internal static class Program
         Check(customNav.Match(0x57) == PinnedNavAction.Up && customNav.DirectionVkFor(PinnedNavAction.Up) == PinnedArrowNavigation.Up &&
             customNav.Match(0x20) == PinnedNavAction.Confirm && customNav.Match(PinnedArrowNavigation.Up) == PinnedNavAction.None,
             "Custom pinned keybindings translate directional VKs and confirm key");
+
+        // Outward alignment & radial cone filtering for hidden tier expansion.
+        var se = new Point(50, 50); // 45 deg diagonal sector
+        Check(PinnedArrowNavigation.OutwardAlignment(new Point(65, 0), PinnedArrowNavigation.Right) > 0.99 &&
+            PinnedArrowNavigation.OutwardAlignment(new Point(65, 0), PinnedArrowNavigation.Up) == 0 &&
+            PinnedArrowNavigation.OutwardAlignment(se, PinnedArrowNavigation.Right) > 0.7 &&
+            PinnedArrowNavigation.OutwardAlignment(se, PinnedArrowNavigation.Down) > 0.7 &&
+            PinnedArrowNavigation.OutwardAlignment(se, PinnedArrowNavigation.Left) < -0.7,
+            "OutwardAlignment accurately scores cardinal and 45-degree diagonal outward keys");
+        Check(PinnedArrowNavigation.ShouldPreferHiddenOuterTier(se, 1, 1, PinnedArrowNavigation.Right) &&
+            PinnedArrowNavigation.ShouldPreferHiddenOuterTier(se, 1, 1, PinnedArrowNavigation.Down) &&
+            !PinnedArrowNavigation.ShouldPreferHiddenOuterTier(se, 1, 1, PinnedArrowNavigation.Left) &&
+            !PinnedArrowNavigation.ShouldPreferHiddenOuterTier(new Point(65, 0), 1, 2, PinnedArrowNavigation.Right) &&
+            PinnedArrowNavigation.ShouldPreferHiddenOuterTier(new Point(65, 0), 1, -1, PinnedArrowNavigation.Right),
+            "ShouldPreferHiddenOuterTier expands on outward keys without overriding visible outer slots or lateral siblings");
+        PinnedArrowSlot[] outerCandidates =
+        [
+            new(new(3, 1), new(140, -140)), // NE off-quadrant relative to East
+            new(new(3, 0), new(160, 0)),    // Adjacent East cell
+            new(new(3, 2), new(135, 135))   // Adjacent SE cell for SE sector
+        ];
+        Check(PinnedArrowNavigation.BestHiddenOuterCandidate(new Point(65, 0), PinnedArrowNavigation.Right, [outerCandidates[0]], requireRadialCone: true) == -1 &&
+            PinnedArrowNavigation.BestHiddenOuterCandidate(new Point(65, 0), PinnedArrowNavigation.Right, outerCandidates, requireRadialCone: true) == 1 &&
+            PinnedArrowNavigation.BestHiddenOuterCandidate(se, PinnedArrowNavigation.Right, outerCandidates, requireRadialCone: true) == 2,
+            "BestHiddenOuterCandidate selects adjacent radial cells and rejects off-quadrant cells under cone gating");
     }
 
     private static void VerifyPhysicalPressOwnership()
@@ -366,6 +392,245 @@ internal static class Program
             Call(controller, "StopPortalRendering");
             controller.TestEndActiveGesture();
             window.CloseFast();
+            Pump();
+            WheelFocusSwitcher.ResetTestSeams();
+            ActiveWindowHelper.ResetTestSeams();
+        }
+    }
+
+    private static void VerifyProgressiveKeyboardExpansion()
+    {
+        var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        ActionExecutor.ReleaseStuckModifiersOverride = () => { };
+        nint fakeHwnd = (nint)9902;
+        var fakeTarget = new TargetWindowInfo(fakeHwnd, 5151, "notepad.exe", isEligibleBackgroundTarget: false);
+        WheelFocusSwitcher.IsWindowOverride = h => h == fakeHwnd;
+        WheelFocusSwitcher.ForegroundWindowGetterOverride = () => fakeHwnd;
+        ActiveWindowHelper.RealPidGetterOverride = h => h == fakeHwnd ? 5151u : 0u;
+        ActiveWindowHelper.ProcessNameGetterOverride = h => h == fakeHwnd ? "notepad.exe" : "unknown.exe";
+
+        var config = ConfigManager.CurrentConfig;
+        config.PinWheelAfterTrigger = true;
+        config.EnableMultiTier = true;
+        config.AutoExpandSubRingsOnPopup = false;
+        config.SubmenuStyle = "Wheel";
+        config.WheelRadius = 72;
+        config.InnerRadius = 33;
+        config.CoreRadius = 24;
+        config.SubWheelOuterRadius = 0;
+        config.AnimationSpeed = "Custom";
+        config.CustomAnimationDurationMs = 0;
+        config.PinnedNavUpVkCode = PinnedArrowNavigation.Up;
+        config.PinnedNavDownVkCode = PinnedArrowNavigation.Down;
+        config.PinnedNavLeftVkCode = PinnedArrowNavigation.Left;
+        config.PinnedNavRightVkCode = PinnedArrowNavigation.Right;
+        config.PinnedNavConfirmVkCode = PinnedArrowNavigation.Confirm;
+
+        var screen = ScreenHelper.GetScreenContextAtPoint(new Point(400, 400));
+        var center = new Point(screen.PhysicalWorkArea.Left + screen.PhysicalWorkArea.Width / 2,
+            screen.PhysicalWorkArea.Top + screen.PhysicalWorkArea.Height / 2);
+
+        using var controller = new GestureController(new MouseHook(), new KeyboardHook());
+        ActionItem? executed = null;
+        controller.TestActionEnqueuedWithContext = (action, _) => executed = action;
+
+        PinnedArrowAddress? CurrentSelection() =>
+            (PinnedArrowAddress?)typeof(RadialWindow).GetField("_pinnedArrowSelection", Private)?.GetValue(Read(controller, "_radialWindow"));
+
+        bool FrameContains(PinnedArrowAddress address)
+        {
+            object? frame = Read(controller, "_pinnedArrowFrame");
+            if (frame == null) return false;
+            var slots = (PinnedArrowSlot[])frame.GetType().GetProperty("Slots")!.GetValue(frame)!;
+            return PinnedArrowNavigation.IndexOf(slots, address) >= 0;
+        }
+
+        void WaitForSelection(Func<PinnedArrowAddress?, bool> predicate) =>
+            WaitFor(() => predicate(CurrentSelection()), timeoutMs: 2500);
+
+        bool PressKey(uint vk)
+        {
+            bool handled = (bool)Call(controller, "QueuePinnedArrow", vk, ModifierKeys.None)!;
+            Pump();
+            return handled;
+        }
+
+        RadialWindow PresentPinned(WheelProfile profile, long version, bool fixedLayout)
+        {
+            executed = null;
+            profile.ActiveLayerIndex = 0;
+            profile.SyncRootPropertiesFromActiveLayer();
+            config.Profiles = [profile];
+            ConfigManager.MarkConfigurationChanged();
+            controller.TestEndActiveGesture();
+
+            var window = new RadialWindow(center, profile) { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+            if (fixedLayout) window.EnableFixedGestureLayout();
+            window.Show();
+            window.GetType().GetMethod("SetMousePassThrough", Private)!.Invoke(window, [true]);
+
+            controller.TestBeginGestureTracking();
+            controller.TestSetGestureActive(true, version);
+            Set(controller, "_activeProfile", profile);
+            var trigger = new TriggerConfig { TriggerType = "Mouse", MouseButton = "RightButton" };
+            Set(controller, "_activeTrigger", trigger);
+            Set(controller, "_activeActivation", null);
+            Set(controller, "_radialWindow", window);
+            Set(controller, "_startPoint", center);
+            Set(controller, "_lastMovePoint", center);
+            Set(controller, "_currentDpiScaleX", screen.DpiScale.DpiScaleX);
+            Set(controller, "_currentDpiScaleY", screen.DpiScale.DpiScaleY);
+            Set(controller, "_pinTarget", fakeTarget);
+            Set(controller, "_pinTrigger", trigger);
+            controller.TestCurrentWheelFocusSession = new WheelFocusSession(fakeTarget, center);
+
+            var pin = (PinnedWheelState)Read(controller, "_pinState")!;
+            pin.Begin(true);
+            pin.Present();
+            pin.ReleaseTrigger();
+
+            long rev = ConfigManager.ConfigurationRevision;
+            Action<PinnedArrowSlot[]> onSlots = slots =>
+                Call(controller, "PublishPinnedArrows", window, version, rev, slots);
+            window.ConfigurePinnedArrowSelection(onSlots);
+            window.Present(center, profile, rev, version, null, true, null);
+            Call(controller, "PrepareInputRoots", profile);
+            if (fixedLayout)
+                Call(controller, "PrepareFixedSession", window, profile, version, true, null!);
+            Call(controller, "PreparePortalRoot", window, profile, version);
+            WaitFor(() => window.MainGrid.IsVisible && window.MainGrid.Opacity > 0 && Read(controller, "_pinnedArrowFrame") != null);
+            return window;
+        }
+
+        // 1. 2-level non-always-expanded wheel: outward Right on primary (even with a configured primary action) opens & focuses Level 2.
+        var twoTierProfile = new WheelProfile
+        {
+            SectorCount = 4,
+            Actions = [Text("EastPrimary"), Text("South"), Text("West"), Text("North")]
+        };
+        twoTierProfile.Actions[0].SubActions = [Text("EastSub0"), Text("EastSub1")];
+        var w1 = PresentPinned(twoTierProfile, 301, fixedLayout: false);
+        try
+        {
+            Check(PressKey(PinnedArrowNavigation.Right) && CurrentSelection() == new PinnedArrowAddress(1, 0),
+                "Two-tier wheel highlights East primary on first Right press");
+            Check(!FrameContains(new PinnedArrowAddress(2, 0, 0)),
+                "Collapsed sub-ring slots start absent when AutoExpandSubRingsOnPopup is false");
+            Check(PressKey(PinnedArrowNavigation.Right),
+                "Second Right press triggers expansion of East sub-ring");
+            WaitForSelection(sel => sel is { Level: 2, Owner: 0 });
+            var expandedChild = CurrentSelection();
+            Check(expandedChild is { Level: 2, Owner: 0 },
+                "Second Right press moves focus into expanded Level 2 child");
+            Check(PressKey(PinnedArrowNavigation.Left) && CurrentSelection() == new PinnedArrowAddress(1, 0),
+                "Left press steps inward back to East primary while sub-ring remains revealed");
+            Check(PressKey(PinnedArrowNavigation.Right) && CurrentSelection() == expandedChild &&
+                PressKey(PinnedArrowNavigation.Confirm),
+                "Right press returns to revealed Level 2 child and Confirm executes it");
+            Check(executed?.Parameter == $"EastSub{expandedChild!.Value.Index}",
+                "Confirmed Level 2 child executes its own configured action");
+        }
+        finally
+        {
+            Call(controller, "StopPortalRendering");
+            controller.TestEndActiveGesture();
+            w1.CloseFast();
+            Pump();
+        }
+
+        // 2. Progressive FixedRings wheel (Levels 1 -> 2 -> 3 -> 5 on East, Levels 1 -> 3 -> 5 on West).
+        var fixedProfile = SampleProfile();
+        var w2 = PresentPinned(fixedProfile, 302, fixedLayout: true);
+        try
+        {
+            Check(PressKey(PinnedArrowNavigation.Right) && CurrentSelection() == new PinnedArrowAddress(1, 0),
+                "Fixed progressive wheel selects East primary");
+            Check(PressKey(PinnedArrowNavigation.Right),
+                "Second Right press reveals East Level 2");
+            WaitForSelection(sel => sel is { Level: 2, Owner: 0 });
+            Check(CurrentSelection() is { Level: 2, Owner: 0 },
+                "Fixed progressive wheel focuses East Level 2 sub-ring");
+
+            Check(PressKey(PinnedArrowNavigation.Right),
+                "Outward Right press from East Level 2 reveals adjacent East Level 3 cell");
+            WaitForSelection(sel => sel == new PinnedArrowAddress(3, 0));
+            Check(CurrentSelection() == new PinnedArrowAddress(3, 0),
+                "Focus advances into newly revealed East Level 3 cell");
+
+            Check(PressKey(PinnedArrowNavigation.Right),
+                "Outward Right press from East Level 3 skips empty Level 4 and reveals East Level 5 cell");
+            WaitForSelection(sel => sel == new PinnedArrowAddress(5, 0));
+            Check(CurrentSelection() == new PinnedArrowAddress(5, 0) && FrameContains(new PinnedArrowAddress(3, 0)),
+                "East Level 5 is revealed and focused while origin Level 3 stays visible");
+
+            Check(PressKey(PinnedArrowNavigation.Left) && CurrentSelection() == new PinnedArrowAddress(3, 0),
+                "Inward Left press steps cleanly back to visible East Level 3");
+            Check(PressKey(PinnedArrowNavigation.Confirm) && executed?.Parameter == "East Level 3",
+                "Confirm executes East Level 3 action");
+        }
+        finally
+        {
+            Call(controller, "StopPortalRendering");
+            controller.TestEndActiveGesture();
+            w2.CloseFast();
+            Pump();
+        }
+
+        var w3 = PresentPinned(SampleProfile(), 303, fixedLayout: true);
+        try
+        {
+            Check(PressKey(PinnedArrowNavigation.Left) && CurrentSelection() == new PinnedArrowAddress(1, 2),
+                "Fixed progressive wheel selects West primary (no L2 children)");
+            Check(PressKey(PinnedArrowNavigation.Left),
+                "Outward Left press from West primary opens adjacent West Level 3");
+            WaitForSelection(sel => sel == new PinnedArrowAddress(3, 6));
+            Check(CurrentSelection() == new PinnedArrowAddress(3, 6),
+                "Focus advances directly into West Level 3 when L2 has no children");
+            Check(PressKey(PinnedArrowNavigation.Left),
+                "Outward Left press from West Level 3 reveals West Level 5");
+            WaitForSelection(sel => sel == new PinnedArrowAddress(5, 10));
+            Check(CurrentSelection() == new PinnedArrowAddress(5, 10) &&
+                PressKey(PinnedArrowNavigation.Confirm) && executed?.Parameter == "West Level 5",
+                "West Level 5 is revealed, focused, and executed via Confirm");
+        }
+        finally
+        {
+            Call(controller, "StopPortalRendering");
+            controller.TestEndActiveGesture();
+            w3.CloseFast();
+            Pump();
+        }
+
+        // 3. 8-sector diagonal sector (SE at 45 deg, index 1): outward Right from SE opens SE Level 2 instead of jumping back East.
+        var eightProfile = new WheelProfile
+        {
+            SectorCount = 8,
+            Actions =
+            [
+                Text("E"), Text("SE"), Text("S"), Text("SW"),
+                Text("W"), Text("NW"), Text("N"), Text("NE")
+            ]
+        };
+        eightProfile.Actions[1].SubActions = [Text("SEChild0")];
+        var w4 = PresentPinned(eightProfile, 304, fixedLayout: false);
+        try
+        {
+            Check(PressKey(PinnedArrowNavigation.Right) && CurrentSelection() == new PinnedArrowAddress(1, 0),
+                "8-sector wheel selects East");
+            Check(PressKey(PinnedArrowNavigation.Down) && CurrentSelection() == new PinnedArrowAddress(1, 1),
+                "8-sector wheel steps Down to SE diagonal sector (45 deg)");
+            Check(PressKey(PinnedArrowNavigation.Right),
+                "Outward Right press from SE expands SE sub-ring instead of jumping to NE");
+            WaitForSelection(sel => sel == new PinnedArrowAddress(2, 0, 1));
+            Check(CurrentSelection() == new PinnedArrowAddress(2, 0, 1) &&
+                PressKey(PinnedArrowNavigation.Confirm) && executed?.Parameter == "SEChild0",
+                "Outward key on 45-degree diagonal sector opens and executes its Level 2 child");
+        }
+        finally
+        {
+            Call(controller, "StopPortalRendering");
+            controller.TestEndActiveGesture();
+            w4.CloseFast();
             Pump();
             WheelFocusSwitcher.ResetTestSeams();
             ActiveWindowHelper.ResetTestSeams();

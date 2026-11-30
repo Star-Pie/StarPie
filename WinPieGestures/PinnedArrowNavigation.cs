@@ -176,6 +176,64 @@ internal static class PinnedArrowNavigation
         }
         return best;
     }
+
+    internal static double OutwardAlignment(Point origin, uint key)
+    {
+        if (!IsArrow(key)) return 0;
+        var vec = (Vector)origin;
+        double len = vec.Length;
+        if (len <= 1) return 0;
+        var dir = key switch
+        {
+            Left => new Vector(-1, 0),
+            Up => new Vector(0, -1),
+            Right => new Vector(1, 0),
+            Down => new Vector(0, 1),
+            _ => default
+        };
+        return Vector.Multiply(vec, dir) / len;
+    }
+
+    internal static bool ShouldPreferHiddenOuterTier(Point origin, int currentLevel, int visibleNextLevel, uint key)
+    {
+        double outward = OutwardAlignment(origin, key);
+        if (visibleNextLevel < 0) return outward > 0.1;
+        // Favor opening the next radial tier over jumping sideways between same-level siblings on outward keys (even on 45° diagonal sectors).
+        return outward > 0.55 && visibleNextLevel <= currentLevel;
+    }
+
+    internal static int BestHiddenOuterCandidate(Point origin, uint key, ReadOnlySpan<PinnedArrowSlot> candidates, bool requireRadialCone)
+    {
+        if (!IsArrow(key) || candidates.Length == 0) return -1;
+        bool horizontal = key is Left or Right;
+        int sign = key is Left or Up ? -1 : 1;
+        var originVec = (Vector)origin;
+        double originLen = originVec.Length;
+        double bestCost = double.PositiveInfinity;
+        int best = -1;
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            var delta = candidates[i].Center - origin;
+            double forward = sign * (horizontal ? delta.X : delta.Y);
+            if (forward <= 1) continue;
+            double sideways = horizontal ? delta.Y : delta.X;
+            if (requireRadialCone)
+            {
+                if (Math.Abs(sideways) > forward * 1.25) continue;
+                if (originLen > 1)
+                {
+                    var candVec = (Vector)candidates[i].Center;
+                    double candLen = candVec.Length;
+                    if (candLen <= 1 || Vector.Multiply(originVec, candVec) / (originLen * candLen) < 0.80) continue;
+                }
+            }
+            double cost = forward * forward + 4 * sideways * sideways;
+            if (cost >= bestCost) continue;
+            bestCost = cost;
+            best = i;
+        }
+        return best;
+    }
 }
 
 internal enum PinnedArrowKeyEvent { Native, Repeat, Owned }

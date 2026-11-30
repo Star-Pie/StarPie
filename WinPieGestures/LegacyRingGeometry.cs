@@ -41,6 +41,31 @@ internal static class LegacyRingGeometry
         return (geo,label);
     }
 
+    internal static Point SecondaryCenter(AppConfig cfg, int count, int primary, int childIndex, int childCount,
+        double outer, double inner)
+    {
+        if (childCount <= 0 || (uint)childIndex >= (uint)childCount) throw new ArgumentOutOfRangeException();
+        double sweep = 360.0 / count, parentAngle = primary * sweep;
+        double second = cfg.SubWheelOuterRadius > 0 ? cfg.SubWheelOuterRadius : outer * 1.55;
+        string shape = SecondaryShape(cfg);
+        if (cfg.SubmenuStyle != "Fan")
+        {
+            double gap = cfg.SubWheelInnerGap >= 0 ? cfg.SubWheelInnerGap : Math.Max(0, cfg.SectorGap);
+            double angle = parentAngle + ((childIndex + .5) / childCount - .5) * sweep;
+            double innerR = outer + gap + 2;
+            double mid = (innerR + second) / 2;
+            double angleRad = angle * Math.PI / 180;
+            return new Point(mid * Math.Cos(angleRad), mid * Math.Sin(angleRad));
+        }
+        int visible = Math.Min(childCount, RadialWindow.FanSubmenuSlotCount);
+        if (childIndex >= visible) throw new ArgumentOutOfRangeException(nameof(childIndex));
+        double ratio = second / (outer * 1.55);
+        double orbit = (inner + outer) / 2 * ratio + (cfg.SubWheelInnerGap >= 0 ? cfg.SubWheelInnerGap : 4);
+        var (u, v) = RadialWindow.GetFanSubOffsetForShape(shape, RadialWindow.GetFanSlotIndex(childIndex, visible));
+        double rad = parentAngle * Math.PI / 180;
+        return new Point((Math.Cos(rad) * u - Math.Sin(rad) * v) * orbit, (Math.Sin(rad) * u + Math.Cos(rad) * v) * orbit);
+    }
+
     private static (Geometry Shape, Point Label) Sector(string outline, double angle, double sweep, double inner,
         double outer, double gap, double corner)
     {

@@ -535,6 +535,7 @@ public partial class SettingsWindow : Window
         FocusPluginPanel.FocusPluginReloadBtn.Click += FocusReloadPluginBtn_Click;
 		InitializeArtStyleStudio();
 		InitializeMappingsStudio();
+		InitializeDescriptionHints();
 		PreviewMouseDown += ProfileActivationInteraction_PreviewMouseDown;
 		if (MappingsProfileComboBox != null) MappingsProfileComboBox.PreviewMouseDown += CancelProfileActivationForNavigation;
 		if (ProfilesListBox != null) ProfilesListBox.PreviewMouseDown += CancelProfileActivationForNavigation;
@@ -1564,6 +1565,7 @@ public partial class SettingsWindow : Window
 		UpdateLayerIndicatorCustomPanelVisibility();
 		UpdateLayerIndicatorPreview();
 		LoadPortalAppearanceSettings();
+		ApplyDescriptionHintsState();
 
 		// Scene Isolation
 		DisableOnFullScreenCheckBox.IsChecked = ConfigManager.CurrentConfig.DisableOnFullScreen;
@@ -1912,6 +1914,7 @@ public partial class SettingsWindow : Window
 		LocalizeStudio();
 		LocalizeSettingsSearch();
 		LocalizePortalAppearanceSettings();
+		LocalizeDescriptionHintsToggle();
 		RefreshAutoSaveStatus();
 		ReloadUiFontOptions();
 		PopulateWheelFontFamilies();
@@ -15743,6 +15746,7 @@ public partial class SettingsWindow : Window
 			"LayerIndicatorText" => LayerIndicatorTextTextBox,
 			"PortalCustomFill" => PortalCustomFillTextBox,
 			"PortalCustomBorder" => PortalCustomBorderTextBox,
+			"PortalTrailBeamColor" => PortalTrailBeamColorTextBox,
 			_ => null, 
 		};
 	}
