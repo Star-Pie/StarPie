@@ -2867,7 +2867,8 @@ public static class ActionExecutor
 		}
 
 		HotkeyDetails hotkeyDetails = ParseHotkey(hotkeyString);
-		if (hotkeyDetails.Modifiers.Count == 0 && hotkeyDetails.MainKey == 0 && hotkeyDetails.Steps.Count == 0)
+		bool hasParsedStep = hotkeyDetails.Steps.Any(step => step.Modifiers.Count > 0 || step.MainKey != 0);
+		if (hotkeyDetails.Modifiers.Count == 0 && hotkeyDetails.MainKey == 0 && !hasParsedStep)
 		{
 			// 如果是连续按键字母（例如 "UU", "US", "WASD"），优先使用原生虚拟按键流发送，保证系统菜单与快捷键接收
 			string rawStr = hotkeyString.Trim();
@@ -3292,10 +3293,165 @@ public static class ActionExecutor
 		return result;
 	}
 
+	private static List<string> SplitKeyTokens(string token)
+	{
+		List<string> tokens = new List<string>();
+		if (string.IsNullOrWhiteSpace(token))
+		{
+			return tokens;
+		}
+
+		string trimmed = token.Trim();
+		if (trimmed == "+")
+		{
+			tokens.Add("+");
+			return tokens;
+		}
+
+		bool afterPlus = false;
+		int i = 0;
+		while (i < trimmed.Length)
+		{
+			if (char.IsWhiteSpace(trimmed[i]))
+			{
+				i++;
+				continue;
+			}
+
+			if (trimmed[i] == '+')
+			{
+				if (afterPlus || tokens.Count == 0)
+				{
+					tokens.Add("+");
+					afterPlus = false;
+				}
+				else
+				{
+					afterPlus = true;
+				}
+				i++;
+				continue;
+			}
+
+			int start = i;
+			while (i < trimmed.Length && !char.IsWhiteSpace(trimmed[i]) && trimmed[i] != '+')
+			{
+				i++;
+			}
+			tokens.Add(trimmed.Substring(start, i - start));
+			afterPlus = false;
+		}
+
+		return tokens;
+	}
+
+	private static List<string> SplitHotkeySteps(string normalized, out bool hasStepSeparator)
+	{
+		List<string> chunks = new List<string>();
+		hasStepSeparator = false;
+		if (string.IsNullOrEmpty(normalized))
+		{
+			return chunks;
+		}
+		if (normalized == "," || normalized == ";")
+		{
+			chunks.Add(normalized);
+			return chunks;
+		}
+
+		int chunkStart = 0;
+		bool chunkHasToken = false;
+		bool expectKeyAfterPlus = false;
+
+		for (int i = 0; i < normalized.Length; i++)
+		{
+			char c = normalized[i];
+			if (char.IsWhiteSpace(c))
+			{
+				continue;
+			}
+
+			if (c == '-' && i + 1 < normalized.Length && normalized[i + 1] == '>')
+			{
+				hasStepSeparator = true;
+				string part = normalized.Substring(chunkStart, i - chunkStart).Trim();
+				if (!string.IsNullOrEmpty(part))
+				{
+					chunks.Add(part);
+				}
+				i++;
+				chunkStart = i + 1;
+				chunkHasToken = false;
+				expectKeyAfterPlus = false;
+				continue;
+			}
+
+			if (c == '>')
+			{
+				hasStepSeparator = true;
+				string part = normalized.Substring(chunkStart, i - chunkStart).Trim();
+				if (!string.IsNullOrEmpty(part))
+				{
+					chunks.Add(part);
+				}
+				chunkStart = i + 1;
+				chunkHasToken = false;
+				expectKeyAfterPlus = false;
+				continue;
+			}
+
+			if (c == '+')
+			{
+				if (expectKeyAfterPlus || !chunkHasToken)
+				{
+					chunkHasToken = true;
+					expectKeyAfterPlus = false;
+				}
+				else
+				{
+					expectKeyAfterPlus = true;
+				}
+				continue;
+			}
+
+			if (c == ',' || c == ';')
+			{
+				if (expectKeyAfterPlus)
+				{
+					// Literal ',' or ';' key after a '+' modifier separator (e.g. "Ctrl + ,", "Ctrl + ;").
+					chunkHasToken = true;
+					expectKeyAfterPlus = false;
+					continue;
+				}
+
+				hasStepSeparator = true;
+				string part = normalized.Substring(chunkStart, i - chunkStart).Trim();
+				if (!string.IsNullOrEmpty(part))
+				{
+					chunks.Add(part);
+				}
+				chunkStart = i + 1;
+				chunkHasToken = false;
+				expectKeyAfterPlus = false;
+				continue;
+			}
+
+			chunkHasToken = true;
+			expectKeyAfterPlus = false;
+		}
+
+		string tail = normalized.Substring(chunkStart).Trim();
+		if (!string.IsNullOrEmpty(tail))
+		{
+			chunks.Add(tail);
+		}
+		return chunks;
+	}
+
 	public static HotkeyStep ParseHotkeyStepToken(string token)
 	{
 		HotkeyStep step = new HotkeyStep { RawToken = token };
-		string[] pieces = token.Split(new char[] { '+', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+		List<string> pieces = SplitKeyTokens(token);
 		foreach (string piece in pieces)
 		{
 			string lower = piece.Trim().ToLowerInvariant();
@@ -3344,18 +3500,22 @@ public static class ActionExecutor
 			return details;
 		}
 
-		string normalized = hotkeyString.Trim().Replace("->", ",").Replace(">", ",");
+		string normalized = hotkeyString.Trim();
 
-		// 1. 如果包含显式步进分隔符（逗号 ',' 或分号 ';'）
-		if (normalized.Contains(',') || normalized.Contains(';'))
+		// 1. 如果包含显式步进分隔符（逗号 ','、分号 ';'、'->' 或 '>'，排除作为主键的 "Ctrl + ," / "Ctrl + ;" 等）
+		List<string> chunks = SplitHotkeySteps(normalized, out bool hasStepSeparator);
+		if (hasStepSeparator)
 		{
-			string[] chunks = normalized.Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
 			foreach (string chunk in chunks)
 			{
 				string trimmed = chunk.Trim();
 				if (!string.IsNullOrEmpty(trimmed))
 				{
 					HotkeyStep step = ParseHotkeyStepToken(trimmed);
+					if (step.Modifiers.Count == 0 && step.MainKey == 0)
+					{
+						continue;
+					}
 					details.Steps.Add(step);
 					foreach (ushort mod in step.Modifiers)
 					{
@@ -3371,13 +3531,13 @@ public static class ActionExecutor
 			return details;
 		}
 
-		// 2. 无显式步进分隔符：解析以 '+' 或空格分隔的按键
-		string[] tokens = normalized.Split(new char[] { '+', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+		// 2. 无显式步进分隔符：解析以 '+' 或空格分隔的按键（保留字面量 '+' 主键）
+		List<string> tokens = SplitKeyTokens(normalized);
 		List<ushort> detectedModifiers = new List<ushort>();
 		List<ushort> detectedMainKeys = new List<ushort>();
 		List<string> rawNonModifiers = new List<string>();
 
-		for (int i = 0; i < tokens.Length; i++)
+		for (int i = 0; i < tokens.Count; i++)
 		{
 			string text = tokens[i].Trim().ToLowerInvariant();
 			switch (text)
@@ -3420,7 +3580,7 @@ public static class ActionExecutor
 		if (detectedMainKeys.Count > 1)
 		{
 			// 如果首项是修饰键（如 Alt），则将其作为第 1 步，后续每一个键作为独立步
-			if (detectedModifiers.Count > 0 && tokens.Length > detectedMainKeys.Count)
+			if (detectedModifiers.Count > 0 && tokens.Count > detectedMainKeys.Count)
 			{
 				string firstLower = tokens[0].Trim().ToLowerInvariant();
 				bool firstIsMod = (firstLower == "alt" || firstLower == "menu" || firstLower == "ctrl" || firstLower == "shift" || firstLower == "win");
