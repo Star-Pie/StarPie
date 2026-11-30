@@ -346,6 +346,33 @@ public partial class GestureController
 
         }
 
+        internal void AppendHiddenOuterArrowCandidates(int level, List<PinnedArrowSlot> candidates)
+        {
+            if (Persistent || !Presented || level < 3 || level > Rows.Length) return;
+            var row = Rows[level - 1];
+            for (int i = 0; i < row.Length; i++)
+            {
+                if (_proximity.Configured.Contains(level, i) && !Visibility.Contains(level, i))
+                    candidates.Add(new(new(level, i), Geometry.GetCenter(level, i, row.Length)));
+            }
+        }
+
+        internal bool RevealForKeyboard(Point targetCenter, int targetLevel, int targetIndex, PinnedArrowAddress originAddress)
+        {
+            if (Persistent || !Presented || targetLevel < 3 || targetLevel > Rows.Length ||
+                !_proximity.Configured.Contains(targetLevel, targetIndex))
+                return false;
+            var visible = _proximity.Around(targetCenter, Visibility).With(targetLevel, targetIndex);
+            // Keep the origin outer cell visible when bridging across an unconfigured tier (e.g. L3 -> L5) so inward navigation steps cleanly back.
+            if (originAddress.Level is >= 3 and <= 5 && originAddress.Level < targetLevel &&
+                _proximity.Configured.Contains(originAddress.Level, originAddress.Index))
+                visible = visible.With(originAddress.Level, originAddress.Index);
+            if (visible == Visibility) return false;
+            Visibility = visible;
+            Hover = default;
+            return true;
+        }
+
         internal bool IsEscaped(Point point)
         {
             var config = ConfigManager.CurrentConfig;

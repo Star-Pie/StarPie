@@ -15,6 +15,7 @@ public partial class SettingsWindow
         if (_studioRailInitialized || StudioProfileRail == null || StudioIdentity == null) return;
         _studioRailInitialized = true;
         StudioProfileRail.Requested += OnStudioRailRequest;
+        StudioProfileRail.LayerParentChangeRequested += OnStudioRailLayerParentChanged;
         StudioProfileRail.LoadIcon = GetCachedProfileIconAsync;
         StudioIdentity.LoadIcon = GetCachedProfileIconAsync;
         StudioIdentity.EditingCompleted += SaveStudioIdentity;
@@ -60,11 +61,45 @@ public partial class SettingsWindow
             case StudioRailAction.AddFromFile: AddProfileByBrowse_Click(this, args); break;
             case StudioRailAction.AddCustom: AddCustomProfileButton_Click(this, args); break;
             case StudioRailAction.AddLayer: AddLayerBtn_Click(this, args); break;
+            case StudioRailAction.AddChildLayer:
+                if (layer != null && profile != null)
+                {
+                    string parentId = layer.EnsureLayerId();
+                    AddLayerBtn_Click(this, args);
+                    WheelLayer? addedLayer = profile.Layers.LastOrDefault();
+                    if (addedLayer != null && !ReferenceEquals(addedLayer, layer))
+                    {
+                        addedLayer.ParentLayerId = parentId;
+                        StudioProfileRail.EnsureExpanded(layer);
+                        ConfigManager.MarkConfigurationChanged();
+                        ScheduleAutoSave();
+                    }
+                }
+                break;
+            case StudioRailAction.AutoGroupLayers:
+                if (profile != null && LayerHierarchyHelper.AutoGroupByPortals(profile, new PortalReferenceAnalyzer(ConfigManager.CurrentConfig.Profiles)) > 0)
+                {
+                    ConfigManager.MarkConfigurationChanged();
+                    ScheduleAutoSave();
+                }
+                break;
             case StudioRailAction.CopyLayer: CopyLayerBtn_Click(this, args); break;
             case StudioRailAction.RenameLayer: RenameLayerBtn_Click(this, args); break;
             case StudioRailAction.DeleteLayer: DeleteLayerBtn_Click(this, args); break;
         }
         ShowStudioProfileInspector();
+        RefreshStudioRail();
+    }
+
+    private void OnStudioRailLayerParentChanged(WheelProfile profile, WheelLayer child, WheelLayer? parent)
+    {
+        if (_resourcesReleased || _isUpdatingUi || ConfigManager.CurrentConfig?.Profiles is not { } profiles) return;
+        if (!profiles.Contains(profile) || !profile.Layers.Contains(child)) return;
+        if (parent != null && !profile.Layers.Contains(parent)) return;
+        if (!LayerHierarchyHelper.TrySetParent(profile, child, parent)) return;
+        if (parent != null) StudioProfileRail.EnsureExpanded(parent);
+        ConfigManager.MarkConfigurationChanged();
+        ScheduleAutoSave();
         RefreshStudioRail();
     }
 

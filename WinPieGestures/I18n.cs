@@ -2620,6 +2620,18 @@ Add("AboutCheckUpdate", "🔄 检查更新", "🔄 檢查更新", "🔄 Check fo
 		Add("DeleteSavedConfigSuccessTitle", "删除成功", "刪除成功", "Deleted", "削除完了");
 		Add("DeleteSavedConfigSuccessMessage", "已成功删除配置方案「{0}」，当前已切换至方案「{1}」。", "已成功刪除設定方案「{0}」，目前已切換至方案「{1}」。", "Deleted scheme \"{0}\" and switched to \"{1}\".", "構成スキーム「{0}」を削除し、「{1}」に切り替えました。");
 		Add("DeleteSavedConfigFailed", "删除配置方案失败，原配置与列表已保留。", "刪除設定方案失敗，原設定與清單已保留。", "Failed to delete the configuration scheme. The existing configuration and list were kept.", "構成スキームの削除に失敗しました。現在の構成と一覧は保持されています。");
+		Add("LayerGroupMoveUnder", "归类到目标层下", "歸類到目標層下", "Group under layer", "別レイヤーの下に分類");
+		Add("LayerGroupMoveToRoot", "移回顶层（取消归类）", "移回頂層（取消歸類）", "Move to top level", "最上位に戻す");
+		Add("LayerGroupAddChild", "在此层下新建子层", "在此層下新建子層", "New child layer under this", "この下に子レイヤーを追加");
+		Add("LayerGroupAutoByPortal", "按展开轮盘关系自动归类", "按展開輪盤關係自動歸類", "Auto-group by linked wheels", "展開ホイール関係で自動分類");
+		Add("LayerGroupExpandCollapse", "展开或折叠下级轮盘层", "展開或摺疊下級輪盤層", "Expand or collapse child layers", "子レイヤーを展開/折りたたむ");
+		Add("LayerGroupNoTargets", "无可用目标层", "無可用目標層", "No available target layers", "移動先レイヤーなし");
+		Add("InlineDescToggleShow", "? 展开说明", "? 展開說明", "? Show hints", "? 説明を表示");
+		Add("InlineDescToggleHide", "? 收起说明", "? 收起說明", "? Hide hints", "? 説明を隠す");
+		Add("InlineDescToggleShowTip", "当前为简洁模式，悬停标题旁的「?」图标即可查看详细说明；点击展开全部文字说明。", "目前為簡潔模式，懸停標題旁的「?」圖示即可檢視詳細說明；點擊展開全部文字說明。", "Compact mode is active. Hover any “?” icon beside a title for details, or click to show inline descriptions.", "コンパクト表示中です。見出し横の「?」にカーソルを合わせると説明を表示します。クリックですべて展開します。");
+		Add("InlineDescToggleHideTip", "点击将各设置项的文字说明收起为标题旁的「?」悬停提示，让界面更清爽。", "點擊將各設定項的文字說明收起為標題旁的「?」懸停提示，讓介面更清爽。", "Collapse inline setting descriptions into “?” hover tooltips for a cleaner layout.", "設定の説明文を見出し横の「?」ツールチップに折りたたみます。");
+		Add("InlineDescSearchTitle", "功能说明显示方式（简洁提示 / 展开说明）", "功能說明顯示方式（簡潔提示 / 展開說明）", "Setting description hints (compact / expanded)", "説明文の表示モード（コンパクト / 展開）");
+		Add("SettingsSearchInlineDescWords", "描述 说明 简洁 提示 问号 隐藏 展开 冗余", "描述 說明 簡潔 提示 問號 隱藏 展開 冗餘", "description hint tooltip help icon compact clean hide show", "説明 ヒント ツールチップ コンパクト 非表示 展開");
 		Translations = dictionary;
 	}
 }

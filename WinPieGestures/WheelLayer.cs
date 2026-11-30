@@ -122,6 +122,9 @@ public class WheelLayer : INotifyPropertyChanged
 	[System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 	public string? LayerId { get; set; }
 
+	[System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+	public string? ParentLayerId { get; set; }
+
 	[System.Text.Json.Serialization.JsonExtensionData]
 	public Dictionary<string, System.Text.Json.JsonElement>? Extras { get; set; }
 
@@ -269,6 +272,7 @@ public class WheelLayer : INotifyPropertyChanged
 		WheelLayer clone = new WheelLayer
 		{
 			Name = this.Name,
+			ParentLayerId = this.ParentLayerId,
 			Extras = Extras == null ? null : new(Extras),
 			ActivationTrigger = this.ActivationTrigger?.Clone(),
 			SectorCount = this.SectorCount,

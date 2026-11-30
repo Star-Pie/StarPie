@@ -213,20 +213,23 @@ internal static class Program
             }
             string origVisualMode = config.PortalParentVisualMode;
             bool origBeam = config.PortalTrailShowBeam;
+            string origBeamColor = config.PortalTrailBeamColor;
             foreach (string visMode in new[] { "ParentCore", "FadedWheel", "CustomMarker", "OutlineCircle" })
             {
                 config.PortalParentVisualMode = visMode;
                 config.PortalCustomShape = "FourPointStar";
                 config.PortalTrailShowBeam = visMode != "OutlineCircle";
+                config.PortalTrailBeamColor = visMode == "CustomMarker" ? "#FFEF4343" : "";
                 var visImg = visMode == "ParentCore" ? coreImg : visMode == "FadedWheel" ? fadeImg : null;
                 var modeStack = new PortalSessionStack(new PortalFrame(source, center, 133, center, 30, visImg, 145),
                     ConfigManager.ConfigurationRevision, 5, null);
                 modeStack.Push(childFrame);
                 CallRadial("DrawPortalTrail", modeStack, screen);
-                Check(trail.IsVisible, $"PortalTrailOverlay renders {visMode} mode cleanly");
+                Check(trail.IsVisible, $"PortalTrailOverlay renders {visMode} mode cleanly with {(string.IsNullOrEmpty(config.PortalTrailBeamColor) ? "theme" : "custom")} beam color");
             }
             config.PortalParentVisualMode = origVisualMode;
             config.PortalTrailShowBeam = origBeam;
+            config.PortalTrailBeamColor = origBeamColor;
 
             radial.Dismiss(9L);
             Check(FieldRadial("_portalBack") == null && !trail.IsVisible, "Dismiss clears _portalBack and hides PortalTrailOverlay");
@@ -336,12 +339,74 @@ internal static class Program
             cardActions.Visibility == Visibility.Visible && cardActions.Opacity == 0,
             "MappingsProfileRail keeps Card hit-testable and hides CardActions via Opacity to avoid hover flicker");
 
-        // Tab 2 PortalAppearance card and Global SettingsSearch integration.
+        // Issue #261: MappingsProfileRail tree nesting, expand/collapse toggle, and active nested layer ancestor expansion.
+        var hierRoot = new WheelLayer { Name = "Parent" };
+        var hierChild = new WheelLayer { Name = "Child" };
+        var hierProfile = new WheelProfile { ProcessName = "Global", ActiveLayerIndex = 0, Layers = { hierRoot, hierChild } };
+        hierProfile.EnsureLayers();
+        LayerHierarchyHelper.TrySetParent(hierProfile, hierChild, hierRoot);
+        var hierCfg = new AppConfig { ConfigMode = "Pro" };
+        hierCfg.Profiles.Clear();
+        hierCfg.Profiles.Add(hierProfile);
+        var hierRail = new MappingsProfileRail { Width = 240, Height = 360 };
+        var railRefresh = hierRail.GetType().GetMethod("Refresh", InstanceFlags)!;
+        var railExpandClick = hierRail.GetType().GetMethod("LayerExpandClick", InstanceFlags)!;
+        List<FrameworkElement> FindVisualElementsNamed(DependencyObject root, string name)
+        {
+            var found = new List<FrameworkElement>();
+            if (root is FrameworkElement fe && fe.Name == name) found.Add(fe);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                found.AddRange(FindVisualElementsNamed(VisualTreeHelper.GetChild(root, i), name));
+            return found;
+        }
+        void UpdateRailLayout(int activeLayerIdx)
+        {
+            hierProfile.ActiveLayerIndex = activeLayerIdx;
+            railRefresh.Invoke(hierRail, [hierCfg, hierProfile]);
+            hierRail.Measure(new Size(240, 360));
+            hierRail.Arrange(new Rect(0, 0, 240, 360));
+            hierRail.UpdateLayout();
+        }
+        UpdateRailLayout(0);
+        var layerBorders = FindVisualElementsNamed(hierRail, "LayerRowBorder").Cast<Border>().ToList();
+        var expandBtns = layerBorders.Select(b => ((Grid)b.Child).Children[1]).OfType<Button>().ToList();
+        var nestBars = layerBorders.Select(b => ((Grid)b.Child).Children[0]).OfType<Border>().Where(el => el.Visibility == Visibility.Visible).ToList();
+        Check(layerBorders.Count == 2 && expandBtns.Count(b => b.Visibility == Visibility.Visible) == 1 && nestBars.Count == 1,
+            "MappingsProfileRail renders expand toggle on parent layer and nest indicator on child layer");
+        var visibleExpandBtn = expandBtns.First(b => b.Visibility == Visibility.Visible);
+        railExpandClick.Invoke(hierRail, [visibleExpandBtn, new RoutedEventArgs(Button.ClickEvent)]);
+        hierRail.UpdateLayout();
+        int visibleLayerRowsAfterCollapse = FindVisualElementsNamed(hierRail, "LayerRowBorder").Count;
+        Check(visibleLayerRowsAfterCollapse == 1,
+            "MappingsProfileRail collapses nested child layers when clicking parent expand toggle");
+        UpdateRailLayout(1);
+        Check(FindVisualElementsNamed(hierRail, "LayerRowBorder").Count == 2,
+            "MappingsProfileRail automatically expands collapsed ancestor when nested layer becomes active");
+
+        // Tab 2 PortalAppearance card (including custom guide line beam color) and Global SettingsSearch integration.
         var modeCombo = (ComboBox)settings.FindName("PortalParentVisualModeCombo");
         var fadePanel = (FrameworkElement)settings.FindName("PortalFadeSettingsPanel");
         var customPanel = (FrameworkElement)settings.FindName("PortalCustomSettingsPanel");
         var shapeCombo = (ComboBox)settings.FindName("PortalCustomShapeCombo");
         var previewImg = (Image)settings.FindName("PortalCustomPreviewImage");
+        var beamToggle = (System.Windows.Controls.Primitives.ToggleButton)settings.FindName("PortalTrailShowBeamToggle");
+        var beamColorRow = (FrameworkElement)settings.FindName("PortalTrailBeamColorRow");
+        var beamColorTextBox = (TextBox)settings.FindName("PortalTrailBeamColorTextBox");
+        var beamResetBtn = (Button)settings.FindName("PortalTrailBeamColorResetBtn");
+        Check(beamColorRow.Visibility == (config.PortalTrailShowBeam ? Visibility.Visible : Visibility.Collapsed),
+            "PortalTrailBeamColorRow follows PortalTrailShowBeam state");
+        var portalOptionChanged = typeof(SettingsWindow).GetMethod("PortalAppearanceOptionChanged", InstanceFlags)!;
+        beamToggle.IsChecked = false;
+        portalOptionChanged.Invoke(settings, [beamToggle, new RoutedEventArgs(CheckBox.ClickEvent)]);
+        Check(beamColorRow.Visibility == Visibility.Collapsed, "Unchecking PortalTrailShowBeam hides PortalTrailBeamColorRow");
+        beamToggle.IsChecked = true;
+        portalOptionChanged.Invoke(settings, [beamToggle, new RoutedEventArgs(CheckBox.ClickEvent)]);
+        beamColorTextBox.Text = "#FFEF4343";
+        Check(config.PortalTrailBeamColor == "#FFEF4343" && beamColorRow.Visibility == Visibility.Visible,
+            "PortalTrailBeamColorTextBox updates AppConfig.PortalTrailBeamColor");
+        typeof(SettingsWindow).GetMethod("ResetPortalCustomColor_Click", InstanceFlags)!.Invoke(settings, [beamResetBtn, new RoutedEventArgs(Button.ClickEvent)]);
+        Check(config.PortalTrailBeamColor == "" && beamColorTextBox.Text == "",
+            "PortalTrailBeamColorResetBtn clears custom beam color back to theme default");
         modeCombo.SelectedValue = "FadedWheel";
         Check(config.PortalParentVisualMode == "FadedWheel" && fadePanel.Visibility == Visibility.Visible &&
             customPanel.Visibility == Visibility.Collapsed,
@@ -363,6 +428,8 @@ internal static class Program
         Check(searchResults.Items.Count > 0, "Global settings search finds Tab 4 PortalTriggerTitle");
         searchInput.Text = I18n.T("PinnedNavKeysTitle");
         Check(searchResults.Items.Count > 0, "Global settings search finds Tab 1 PinnedNavKeysTitle");
+        searchInput.Text = I18n.T("InlineDescSearchTitle");
+        Check(searchResults.Items.Count > 0, "Global settings search finds InlineDescSearchTitle");
         searchPanel.Visibility = Visibility.Collapsed;
 
         // Graphical pinned keyboard navigation editor in Tab 1 (TriggerCommonPanel).
@@ -428,6 +495,59 @@ internal static class Program
         comboBox.ApplyTemplate();
         var dropDownBorder = (Border)comboBox.Template.FindName("dropDownBorder", comboBox)!;
         Check(dropDownBorder.Effect == null, "OfficialPluginsOnboardingDialog ComboBox dropdown border separates shadow from text");
+
+        // Issue #264: Compact description badges (?) replace static inline descriptions by default while live readouts stay visible.
+        var hintPairs = (List<(TextBlock Desc, Border Badge)>)typeof(SettingsWindow).GetField("_descriptionHintPairs", InstanceFlags)!.GetValue(settings)!;
+        Check(hintPairs.Count == 62, $"SettingsWindow registered all 62 static description hint pairs (actual {hintPairs.Count})");
+        var triggerSub = (TextBlock)settings.FindName("TriggerPageSubheader");
+        var recorderDesc = (TextBlock)settings.FindName("TriggerRecorderDescText");
+        var startupDesc = (TextBlock)settings.FindName("StartupDescText");
+        var portalAppearanceDesc = (TextBlock)settings.FindName("PortalAppearanceDescText");
+        Check(!config.ShowInlineDescriptions &&
+            triggerSub.Visibility == Visibility.Collapsed &&
+            recorderDesc.Visibility == Visibility.Collapsed &&
+            startupDesc.Visibility == Visibility.Collapsed &&
+            portalAppearanceDesc.Visibility == Visibility.Collapsed &&
+            hintPairs.All(p => p.Badge.Visibility == Visibility.Visible),
+            "Issue #264 hides paired static descriptions by default and shows ? tooltip badges");
+
+        var liveSensor = (TextBlock)settings.FindName("LiveSensorStatusText");
+        var dataLoc = (TextBlock)settings.FindName("DataLocationText");
+        var autoStartStatus = (TextBlock)settings.FindName("AutoStartStatusText");
+        var updateStatusDesc = (TextBlock)settings.FindName("UpdateStatusDescText");
+        Check(liveSensor.Visibility == Visibility.Visible &&
+            dataLoc.Visibility == Visibility.Visible &&
+            autoStartStatus.Visibility == Visibility.Visible &&
+            updateStatusDesc.Visibility == Visibility.Visible,
+            "Issue #264 keeps live status/path readouts always visible");
+
+        var recorderPair = hintPairs.First(p => ReferenceEquals(p.Desc, recorderDesc));
+        Check((((recorderPair.Badge.ToolTip as ToolTip)?.Content as TextBlock)?.Text) == recorderDesc.Text &&
+            System.Windows.Automation.AutomationProperties.GetHelpText(recorderPair.Badge) == recorderDesc.Text,
+            "Hover ? badge tooltip binds dynamically to localized description text");
+        I18n.CurrentLanguage = LanguageCode.En;
+        settings.ApplyLocalization();
+        Check((((recorderPair.Badge.ToolTip as ToolTip)?.Content as TextBlock)?.Text) == recorderDesc.Text &&
+            System.Windows.Automation.AutomationProperties.GetHelpText(recorderPair.Badge) == recorderDesc.Text,
+            "Hover ? badge tooltip updates dynamically when switching UI language");
+        I18n.CurrentLanguage = LanguageCode.ZhCn;
+        settings.ApplyLocalization();
+
+        var inlineToggleBtn = (Button)settings.FindName("InlineDescriptionsToggleBtn");
+        var clickInlineToggle = typeof(SettingsWindow).GetMethod("InlineDescriptionsToggleBtn_Click", InstanceFlags)!;
+        clickInlineToggle.Invoke(settings, [inlineToggleBtn, new RoutedEventArgs(Button.ClickEvent)]);
+        Check(config.ShowInlineDescriptions &&
+            triggerSub.Visibility == Visibility.Visible &&
+            recorderDesc.Visibility == Visibility.Visible &&
+            startupDesc.Visibility == Visibility.Visible &&
+            portalAppearanceDesc.Visibility == Visibility.Visible &&
+            hintPairs.All(p => p.Badge.Visibility == Visibility.Collapsed),
+            "Clicking InlineDescriptionsToggleBtn switches to full inline descriptions and hides ? badges");
+        clickInlineToggle.Invoke(settings, [inlineToggleBtn, new RoutedEventArgs(Button.ClickEvent)]);
+        Check(!config.ShowInlineDescriptions &&
+            triggerSub.Visibility == Visibility.Collapsed &&
+            hintPairs.All(p => p.Badge.Visibility == Visibility.Visible),
+            "Clicking InlineDescriptionsToggleBtn again restores compact mode");
 
         T Find<T>(string name) where T : FrameworkElement => (T)editor.FindName(name);
     }

@@ -243,7 +243,8 @@ internal sealed class PortalTrailOverlay : Window
         var fillBrush = CloneFrozen(fill, .14);
         var outline = new Pen(outlineBrush, 1.5);
         outline.Freeze();
-        var beam = new Pen(outlineBrush, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        Brush beamBrush = TryParseSolidBrush(config.PortalTrailBeamColor) ?? outlineBrush;
+        var beam = new Pen(beamBrush, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         beam.Freeze();
         Brush fallbackCoreFill = coreBgBrush != null ? CloneFrozen(coreBgBrush, .92) : fillBrush;
         var fallbackCoreStroke = new Pen(coreBorderBrush != null ? CloneFrozen(coreBorderBrush, .85) : outlineBrush, 1.5);
@@ -339,7 +340,7 @@ internal sealed class PortalTrailOverlay : Window
                         dc.DrawLine(beam, origin + delta * parentSkip, nextCenter - delta * childSkip);
                     }
                     if ((anchor - nextCenter).Length > childSkip && (anchor - origin).Length > parentSkip)
-                        dc.DrawEllipse(outlineBrush, null, anchor, 4, 4);
+                        dc.DrawEllipse(beamBrush, null, anchor, 4, 4);
                 }
             }
         }

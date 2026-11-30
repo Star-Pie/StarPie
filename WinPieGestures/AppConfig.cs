@@ -37,6 +37,7 @@ public class AppConfig
 	public double PortalOuterTangentGapDip { get; set; } = 6.0;
 	public string PortalParentVisualMode { get; set; } = "ParentCore";
 	public bool PortalTrailShowBeam { get; set; } = true;
+	public string PortalTrailBeamColor { get; set; } = "";
 	public double PortalFadeOpacity { get; set; } = 0.28;
 	public string PortalCustomShape { get; set; } = "Circle";
 	public double PortalCustomSizeDip { get; set; } = 42.0;
@@ -79,6 +80,9 @@ public class AppConfig
 
 	/// <summary>控制台配置模式："Simple"（简单轻量模式，隐藏低频高级微调）或 "Pro"（高级全量模式，开放全部配置）。</summary>
 	public string ConfigMode { get; set; } = "Simple";
+
+	/// <summary>是否在设置页内联展开各项功能的详细文字说明；false 时在标题旁显示 "?" 悬停提示图标。</summary>
+	public bool ShowInlineDescriptions { get; set; } = false;
 
 	/// <summary>按鼠标命中的组件进程识别情景；默认关闭，窗口激活始终使用根窗口。</summary>
 	public bool EnableComponentIdentification { get; set; }

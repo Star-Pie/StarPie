@@ -116,6 +116,69 @@ Check(PortalReferenceAnalyzer.Resolve([root], root, portal.PortalTarget) == seco
 root.Layers.Remove(second);
 Check(new PortalReferenceAnalyzer([root]).References.Any(reference =>
     ReferenceEquals(reference.Action, portal) && reference.Destination == null), "Deleting a target reports a broken link");
+
+// Custom guide-line beam color & Issue #264 inline description visibility defaults + round-trip.
+var uiPrefDefault = new AppConfig();
+Check(uiPrefDefault.PortalTrailBeamColor == "" && !uiPrefDefault.ShowInlineDescriptions,
+    "Beam color defaults empty and inline descriptions default hidden");
+uiPrefDefault.PortalTrailBeamColor = "#FFEF4343";
+uiPrefDefault.ShowInlineDescriptions = true;
+var uiPrefShown = JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(uiPrefDefault))!;
+Check(uiPrefShown.PortalTrailBeamColor == "#FFEF4343" && uiPrefShown.ShowInlineDescriptions,
+    "Beam color and ShowInlineDescriptions=true round-trip");
+uiPrefShown.ShowInlineDescriptions = false;
+var uiPrefHidden = JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(uiPrefShown))!;
+Check(!uiPrefHidden.ShowInlineDescriptions, "Explicit ShowInlineDescriptions=false persists across JSON round-trip");
+
+// Issue #261 hierarchical wheel layer grouping, cycle rejection, delete promotion, clone remap, and portal auto-group.
+var hProfile = new WheelProfile { ProcessName = "HierarchyTest", Layers = { new(), new(), new(), new() } };
+var h0 = hProfile.Layers[0];
+var h1 = hProfile.Layers[1];
+var h2 = hProfile.Layers[2];
+var h3 = hProfile.Layers[3];
+Check(!LayerHierarchyHelper.CanSetParent(hProfile, h0, h0), "Self-parenting is rejected");
+Check(LayerHierarchyHelper.TrySetParent(hProfile, h1, h0) && LayerHierarchyHelper.TrySetParent(hProfile, h2, h1),
+    "Nested ParentLayerId assignment succeeds");
+Check(!LayerHierarchyHelper.CanSetParent(hProfile, h0, h2) && !LayerHierarchyHelper.TrySetParent(hProfile, h0, h2),
+    "Descendant cycle parenting is rejected");
+
+var hRoundTrip = JsonSerializer.Deserialize<WheelProfile>(JsonSerializer.Serialize(hProfile))!;
+Check(hRoundTrip.Layers[1].ParentLayerId == h0.LayerId && hRoundTrip.Layers[2].ParentLayerId == h1.LayerId,
+    "WheelLayer.ParentLayerId persists across JSON round-trip");
+
+var ordered = LayerHierarchyHelper.BuildDisplayOrder(hProfile);
+Check(ordered.Select(n => n.Index).SequenceEqual([0, 1, 2, 3]) && ordered.Select(n => n.Depth).SequenceEqual([0, 1, 2, 0]),
+    "BuildDisplayOrder returns depth-first tree order with expected depths");
+var collapsedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { h0.EnsureLayerId() };
+var collapsedOrder = LayerHierarchyHelper.BuildDisplayOrder(hProfile, collapsedSet);
+Check(collapsedOrder.Select(n => n.Index).SequenceEqual([0, 3]),
+    "BuildDisplayOrder hides descendants of collapsed parent layers");
+
+h0.ParentLayerId = h2.EnsureLayerId();
+var corruptOrder = LayerHierarchyHelper.BuildDisplayOrder(hProfile);
+Check(corruptOrder.Count == 4 && corruptOrder.Select(n => n.Index).OrderBy(x => x).SequenceEqual([0, 1, 2, 3]),
+    "BuildDisplayOrder safely recovers all layers even when persisted ParentLayerId contains a cycle");
+h0.ParentLayerId = null;
+
+var hClone = hProfile.Clone("HierarchyCopy");
+Check(hClone.Layers[1].ParentLayerId == hClone.Layers[0].LayerId &&
+    hClone.Layers[1].ParentLayerId != h0.LayerId,
+    "WheelProfile.Clone remaps ParentLayerId to cloned layer IDs");
+
+Check(hProfile.RemoveLayer(h1) && hProfile.Layers.Count == 3 && h2.ParentLayerId == h0.LayerId,
+    "Removing a parent layer promotes its direct children instead of leaving dangling parent IDs");
+
+var autoProfile = new WheelProfile { ProcessName = "AutoGroup", Layers = { new(), new(), new() } };
+autoProfile.EnsureLayers();
+autoProfile.Layers[0].Actions[0] = new()
+{
+    Type = "OpenWheel",
+    PortalTarget = new() { SameProfile = true, TargetLayerId = autoProfile.Layers[2].EnsureLayerId(), TargetLayerIndex = 2 }
+};
+int moved = LayerHierarchyHelper.AutoGroupByPortals(autoProfile, new PortalReferenceAnalyzer([autoProfile]));
+Check(moved == 1 && autoProfile.Layers[2].ParentLayerId == autoProfile.Layers[0].LayerId && autoProfile.Layers[1].ParentLayerId == null,
+    "AutoGroupByPortals nests incoming portal target layer under source layer");
+
 Console.WriteLine($"{checks} passed");
 
 void Check(bool result, string name)

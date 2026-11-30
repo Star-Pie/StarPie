@@ -3,8 +3,9 @@
 ## 链式轮盘
 
 - `OpenWheel` 扇区通过可选的 `PortalTarget` 指向其他轮盘层。切换到此类型时先挂起该槽位的内联子菜单，原有动作参数和子树继续保存，切回普通动作后恢复。
-- `PortalParentVisualMode`（默认 `ParentCore`、可选 `FadedWheel`、`CustomMarker`、`OutlineCircle`）、`PortalTrailShowBeam`、`PortalFadeOpacity` 与自定义标记字段（`PortalCustomShape`/`PortalCustomSizeDip`/`PortalCustomFillColor`/`PortalCustomBorderColor`/`PortalCustomOpacity`/`PortalCustomIconKey`/`PortalCustomImagePath`）均支持旧配置缺省回退与边界钳位；五级固定外圈由 `FixedRingProximity` 按光标就近计算，不再使用固定父级从属索引约束。
-- 旧层缺省 `LayerId`。新建层或首次选为目标时分配标识。目标层被删除后保留原标识和名称用于断链提示。无标识的目标按索引解析。克隆方案时，同方案引用改指新方案的对应层。
+- `PortalParentVisualMode`（默认 `ParentCore`、可选 `FadedWheel`、`CustomMarker`、`OutlineCircle`）、`PortalTrailShowBeam`、`PortalTrailBeamColor`（留空跟随当前主题）、`PortalFadeOpacity` 与自定义标记字段（`PortalCustomShape`/`PortalCustomSizeDip`/`PortalCustomFillColor`/`PortalCustomBorderColor`/`PortalCustomOpacity`/`PortalCustomIconKey`/`PortalCustomImagePath`）均支持旧配置缺省回退与边界钳位；五级固定外圈由 `FixedRingProximity` 按光标就近计算，不再使用固定父级从属索引约束。
+- 旧层缺省 `LayerId` 与 `ParentLayerId`。新建层、选为传送门目标或设为树形子层时分配 `LayerId`；`ParentLayerId` 仅用于设置栏轮盘层分组展示，不改变 `WheelProfile.Layers` 物理顺序或 `TargetLayerIndex`；删除父层时将其子层提升回上级，克隆方案时同步重映射；缺失或成环父引用自动回退为顶层展示。
+- `AppConfig.ShowInlineDescriptions` 为设置页内联描述文本开关（默认 `false`，以标题旁 `?` 悬停提示代替占用版面的长段描述）；显式 `false` 和 `true` 均持久化保存。
 - 单方案便携包可包含关联方案及其 SVG。主方案在首项，旧的单方案包继续可读。导入时为各方案分配独立名称，并重映射包内引用。取消或保存失败时回滚本次导入的资源和方案草稿。
 
 ## 配置显示与平行轮盘（在研）

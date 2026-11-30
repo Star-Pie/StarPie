@@ -28,7 +28,7 @@
       <ItemsControl.ItemTemplate><DataTemplate>
        <Border x:Name="Card" Background="Transparent" Margin="0,2" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="4">
         <StackPanel>
-         <Grid>
+         <Grid Background="Transparent" AllowDrop="True" DragOver="ProfileHeaderDragOver" DragLeave="ProfileHeaderDragLeave" Drop="ProfileHeaderDrop">
           <Button Style="{StaticResource RailButton}" Tag="{Binding Profile}" Click="SelectClick" ToolTip="{Binding Profile.DisplayTitle}">
            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Grid Width="24" Height="24" VerticalAlignment="Top"><TextBlock Text="{Binding Glyph}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -52,13 +52,24 @@
          </Grid>
          <StackPanel Visibility="{Binding ShowLayers,Converter={StaticResource FlagVisibility}}" Margin="8,2,0,0">
           <ItemsControl ItemsSource="{Binding Layers}"><ItemsControl.ItemTemplate><DataTemplate>
-           <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Button Style="{StaticResource RailButton}" Click="LayerClick" PreviewMouseRightButtonUp="LayerRightClick" ToolTip="{Binding Tooltip}"><StackPanel Orientation="Vertical">
-             <TextBlock x:Name="LayerTitle" Text="{Binding Layer.DisplayName}" TextTrimming="CharacterEllipsis"/>
-             <TextBlock Text="{Binding Caption}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
-            </StackPanel></Button>
-            <Button Grid.Column="1" Style="{StaticResource RailButton}" Content="⋯" Click="LayerMenuClick" VerticalAlignment="Center" ToolTip="{Binding Actions}" AutomationProperties.Name="{Binding Actions}"/>
-           </Grid><DataTemplate.Triggers><DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="LayerTitle" Property="Foreground" Value="{DynamicResource AccentPrimaryBrush}"/><Setter TargetName="LayerTitle" Property="FontWeight" Value="SemiBold"/></DataTrigger></DataTemplate.Triggers>
+           <Border x:Name="LayerRowBorder" Margin="{Binding IndentMargin}" Background="Transparent" CornerRadius="4" BorderThickness="1" BorderBrush="Transparent"
+                   AllowDrop="True" PreviewMouseLeftButtonDown="LayerRowMouseDown" PreviewMouseMove="LayerRowMouseMove"
+                   DragOver="LayerRowDragOver" DragLeave="LayerRowDragLeave" Drop="LayerRowDrop">
+            <Grid>
+             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+             <Border Grid.Column="0" Width="2" Margin="0,3,4,3" CornerRadius="1" Background="{DynamicResource CardBorderBrush}"
+                     Visibility="{Binding IsNested,Converter={StaticResource FlagVisibility}}"/>
+             <Button Grid.Column="1" Width="16" Height="18" Padding="0" FontSize="10" Margin="0,0,2,0" HorizontalContentAlignment="Center"
+                     Style="{StaticResource RailButton}" Content="{Binding ExpandGlyph}" ToolTip="{Binding ExpandToolTip}"
+                     AutomationProperties.Name="{Binding ExpandToolTip}"
+                     Visibility="{Binding HasChildren,Converter={StaticResource FlagVisibility}}" Click="LayerExpandClick"/>
+             <Button Grid.Column="2" Style="{StaticResource RailButton}" Click="LayerClick" PreviewMouseRightButtonUp="LayerRightClick" ToolTip="{Binding Tooltip}"><StackPanel Orientation="Vertical">
+              <TextBlock x:Name="LayerTitle" Text="{Binding Layer.DisplayName}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding Caption}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
+             </StackPanel></Button>
+             <Button Grid.Column="3" Style="{StaticResource RailButton}" Content="⋯" Click="LayerMenuClick" VerticalAlignment="Center" ToolTip="{Binding Actions}" AutomationProperties.Name="{Binding Actions}"/>
+            </Grid>
+           </Border><DataTemplate.Triggers><DataTrigger Binding="{Binding Selected}" Value="True"><Setter TargetName="LayerTitle" Property="Foreground" Value="{DynamicResource AccentPrimaryBrush}"/><Setter TargetName="LayerTitle" Property="FontWeight" Value="SemiBold"/></DataTrigger></DataTemplate.Triggers>
           </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
           <Button Style="{StaticResource RailButton}" Content="{Binding AddLayer}" Tag="{Binding Profile}" Click="AddLayerClick" FontSize="11"/>
          </StackPanel>

@@ -15,6 +15,19 @@ internal readonly record struct FixedRingVisibility(ulong Third, ulong Fourth, u
     };
 
     internal bool Contains(int level, int index) => (uint)index < 64 && (At(level) & (1UL << index)) != 0;
+
+    internal FixedRingVisibility With(int level, int index)
+    {
+        if ((uint)index >= 64) return this;
+        ulong bit = 1UL << index;
+        return level switch
+        {
+            3 => this with { Third = Third | bit },
+            4 => this with { Fourth = Fourth | bit },
+            5 => this with { Fifth = Fifth | bit },
+            _ => this
+        };
+    }
 }
 
 // Runtime and the appearance preview use the same screen-space outlines and reveal rules.
