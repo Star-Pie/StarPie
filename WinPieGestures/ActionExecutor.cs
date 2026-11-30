@@ -2867,12 +2867,12 @@ public static class ActionExecutor
 		}
 
 		HotkeyDetails hotkeyDetails = ParseHotkey(hotkeyString);
-		bool hasParsedStep = hotkeyDetails.Steps.Any(step => step.Modifiers.Count > 0 || step.MainKey != 0);
-		if (hotkeyDetails.Modifiers.Count == 0 && hotkeyDetails.MainKey == 0 && !hasParsedStep)
+		if (hotkeyDetails.Modifiers.Count == 0 && hotkeyDetails.MainKey == 0)
 		{
-			// 如果是连续按键字母（例如 "UU", "US", "WASD"），优先使用原生虚拟按键流发送，保证系统菜单与快捷键接收
+			// 如果是短的纯 ASCII 连续按键序列（例如 "UU", "US", "WASD"），发送原生虚拟按键流；
+			// 其他无法识别的快捷键名或纯分隔符安全忽略，不再误退化为向焦点窗口输入文本（文本输入请走 Text 动作）。
 			string rawStr = hotkeyString.Trim();
-			if (rawStr.Length >= 2 && rawStr.Length <= 8 && rawStr.All(char.IsLetterOrDigit))
+			if (rawStr.Length >= 2 && rawStr.Length <= 8 && rawStr.All(char.IsAsciiLetterOrDigit))
 			{
 				if (!privateInput) AppLogger.LogInfo($"Executing Key Sequence from raw token: '{rawStr}'");
 				foreach (char c in rawStr)
@@ -2883,15 +2883,10 @@ public static class ActionExecutor
 						ExecuteSingleStep(new HotkeyStep { MainKey = vk }, privateInput);
 						System.Threading.Thread.Sleep(25);
 					}
-					else
-					{
-						SendTextInput(c.ToString());
-					}
 				}
 				return;
 			}
-			if (!privateInput) AppLogger.LogInfo($"Executing Text Input: '{hotkeyString}'");
-			SendTextInput(hotkeyString);
+			if (!privateInput) AppLogger.LogWarn($"Unrecognized hotkey ignored: '{hotkeyString}'");
 			return;
 		}
 
@@ -3296,29 +3291,21 @@ public static class ActionExecutor
 	private static List<string> SplitKeyTokens(string token)
 	{
 		List<string> tokens = new List<string>();
-		if (string.IsNullOrWhiteSpace(token))
+		if (string.IsNullOrEmpty(token))
 		{
-			return tokens;
-		}
-
-		string trimmed = token.Trim();
-		if (trimmed == "+")
-		{
-			tokens.Add("+");
 			return tokens;
 		}
 
 		bool afterPlus = false;
-		int i = 0;
-		while (i < trimmed.Length)
+		for (int i = 0; i < token.Length;)
 		{
-			if (char.IsWhiteSpace(trimmed[i]))
+			if (char.IsWhiteSpace(token[i]))
 			{
 				i++;
 				continue;
 			}
 
-			if (trimmed[i] == '+')
+			if (token[i] == '+')
 			{
 				if (afterPlus || tokens.Count == 0)
 				{
@@ -3334,11 +3321,11 @@ public static class ActionExecutor
 			}
 
 			int start = i;
-			while (i < trimmed.Length && !char.IsWhiteSpace(trimmed[i]) && trimmed[i] != '+')
+			while (i < token.Length && !char.IsWhiteSpace(token[i]) && token[i] != '+')
 			{
 				i++;
 			}
-			tokens.Add(trimmed.Substring(start, i - start));
+			tokens.Add(token.Substring(start, i - start));
 			afterPlus = false;
 		}
 
@@ -3349,10 +3336,6 @@ public static class ActionExecutor
 	{
 		List<string> chunks = new List<string>();
 		hasStepSeparator = false;
-		if (string.IsNullOrEmpty(normalized))
-		{
-			return chunks;
-		}
 		if (normalized == "," || normalized == ";")
 		{
 			chunks.Add(normalized);
@@ -3363,6 +3346,15 @@ public static class ActionExecutor
 		bool chunkHasToken = false;
 		bool expectKeyAfterPlus = false;
 
+		void Flush(int end)
+		{
+			string part = normalized.Substring(chunkStart, end - chunkStart).Trim();
+			if (part.Length > 0)
+			{
+				chunks.Add(part);
+			}
+		}
+
 		for (int i = 0; i < normalized.Length; i++)
 		{
 			char c = normalized[i];
@@ -3371,29 +3363,21 @@ public static class ActionExecutor
 				continue;
 			}
 
+			// 紧邻 '->' 优先识别为步进分隔符（如 "Ctrl+->X" 拆为 "Ctrl+" 与 "X"；要发送减号请用 "Ctrl + - > X" 或 "Ctrl+-->X"）
+			int sepLen = 0;
 			if (c == '-' && i + 1 < normalized.Length && normalized[i + 1] == '>')
 			{
-				hasStepSeparator = true;
-				string part = normalized.Substring(chunkStart, i - chunkStart).Trim();
-				if (!string.IsNullOrEmpty(part))
-				{
-					chunks.Add(part);
-				}
-				i++;
-				chunkStart = i + 1;
-				chunkHasToken = false;
-				expectKeyAfterPlus = false;
-				continue;
+				sepLen = 2;
 			}
-
-			if (c == '>')
+			else if (c == '>' || ((c == ',' || c == ';') && !expectKeyAfterPlus))
+			{
+				sepLen = 1;
+			}
+			if (sepLen > 0)
 			{
 				hasStepSeparator = true;
-				string part = normalized.Substring(chunkStart, i - chunkStart).Trim();
-				if (!string.IsNullOrEmpty(part))
-				{
-					chunks.Add(part);
-				}
+				Flush(i);
+				i += sepLen - 1;
 				chunkStart = i + 1;
 				chunkHasToken = false;
 				expectKeyAfterPlus = false;
@@ -3402,37 +3386,9 @@ public static class ActionExecutor
 
 			if (c == '+')
 			{
-				if (expectKeyAfterPlus || !chunkHasToken)
-				{
-					chunkHasToken = true;
-					expectKeyAfterPlus = false;
-				}
-				else
-				{
-					expectKeyAfterPlus = true;
-				}
-				continue;
-			}
-
-			if (c == ',' || c == ';')
-			{
-				if (expectKeyAfterPlus)
-				{
-					// Literal ',' or ';' key after a '+' modifier separator (e.g. "Ctrl + ,", "Ctrl + ;").
-					chunkHasToken = true;
-					expectKeyAfterPlus = false;
-					continue;
-				}
-
-				hasStepSeparator = true;
-				string part = normalized.Substring(chunkStart, i - chunkStart).Trim();
-				if (!string.IsNullOrEmpty(part))
-				{
-					chunks.Add(part);
-				}
-				chunkStart = i + 1;
-				chunkHasToken = false;
-				expectKeyAfterPlus = false;
+				bool isLiteralPlus = expectKeyAfterPlus || !chunkHasToken;
+				chunkHasToken = true;
+				expectKeyAfterPlus = !isLiteralPlus;
 				continue;
 			}
 
@@ -3440,11 +3396,7 @@ public static class ActionExecutor
 			expectKeyAfterPlus = false;
 		}
 
-		string tail = normalized.Substring(chunkStart).Trim();
-		if (!string.IsNullOrEmpty(tail))
-		{
-			chunks.Add(tail);
-		}
+		Flush(normalized.Length);
 		return chunks;
 	}
 
@@ -3508,24 +3460,20 @@ public static class ActionExecutor
 		{
 			foreach (string chunk in chunks)
 			{
-				string trimmed = chunk.Trim();
-				if (!string.IsNullOrEmpty(trimmed))
+				HotkeyStep step = ParseHotkeyStepToken(chunk);
+				if (step.Modifiers.Count == 0 && step.MainKey == 0)
 				{
-					HotkeyStep step = ParseHotkeyStepToken(trimmed);
-					if (step.Modifiers.Count == 0 && step.MainKey == 0)
-					{
-						continue;
-					}
-					details.Steps.Add(step);
-					foreach (ushort mod in step.Modifiers)
-					{
-						if (!details.Modifiers.Contains(mod)) details.Modifiers.Add(mod);
-					}
-					if (step.MainKey != 0)
-					{
-						details.MainKey = step.MainKey;
-						details.SequenceKeys.Add(step.MainKey);
-					}
+					continue;
+				}
+				details.Steps.Add(step);
+				foreach (ushort mod in step.Modifiers)
+				{
+					if (!details.Modifiers.Contains(mod)) details.Modifiers.Add(mod);
+				}
+				if (step.MainKey != 0)
+				{
+					details.MainKey = step.MainKey;
+					details.SequenceKeys.Add(step.MainKey);
 				}
 			}
 			return details;
@@ -3795,8 +3743,15 @@ public static class ActionExecutor
 			return 44;
 		case "pause":
 			return 19;
+		case "clear":
+			return 12;
+		case "apps":
+			return 93;
+		case "sleep":
+			return 95;
 		case "capslock":
 			return 20;
+		case "scroll":
 		case "scrolllock":
 			return 145;
 		case "numlock":
@@ -3839,9 +3794,11 @@ public static class ActionExecutor
 			return 179;
 		case "nexttrack":
 		case "medianext":
+		case "medianexttrack":
 			return 176;
 		case "mediaprev":
 		case "prevtrack":
+		case "mediaprevioustrack":
 			return 177;
 		case "stopmedia":
 		case "mediastop":
