@@ -2867,11 +2867,12 @@ public static class ActionExecutor
 		}
 
 		HotkeyDetails hotkeyDetails = ParseHotkey(hotkeyString);
-		if (hotkeyDetails.Modifiers.Count == 0 && hotkeyDetails.MainKey == 0 && hotkeyDetails.Steps.Count == 0)
+		if (hotkeyDetails.Modifiers.Count == 0 && hotkeyDetails.MainKey == 0)
 		{
-			// 如果是连续按键字母（例如 "UU", "US", "WASD"），优先使用原生虚拟按键流发送，保证系统菜单与快捷键接收
+			// 如果是短的纯 ASCII 连续按键序列（例如 "UU", "US", "WASD"），发送原生虚拟按键流；
+			// 其他无法识别的快捷键名或纯分隔符安全忽略，不再误退化为向焦点窗口输入文本（文本输入请走 Text 动作）。
 			string rawStr = hotkeyString.Trim();
-			if (rawStr.Length >= 2 && rawStr.Length <= 8 && rawStr.All(char.IsLetterOrDigit))
+			if (rawStr.Length >= 2 && rawStr.Length <= 8 && rawStr.All(char.IsAsciiLetterOrDigit))
 			{
 				if (!privateInput) AppLogger.LogInfo($"Executing Key Sequence from raw token: '{rawStr}'");
 				foreach (char c in rawStr)
@@ -2882,15 +2883,10 @@ public static class ActionExecutor
 						ExecuteSingleStep(new HotkeyStep { MainKey = vk }, privateInput);
 						System.Threading.Thread.Sleep(25);
 					}
-					else
-					{
-						SendTextInput(c.ToString());
-					}
 				}
 				return;
 			}
-			if (!privateInput) AppLogger.LogInfo($"Executing Text Input: '{hotkeyString}'");
-			SendTextInput(hotkeyString);
+			if (!privateInput) AppLogger.LogWarn($"Unrecognized hotkey ignored: '{hotkeyString}'");
 			return;
 		}
 
@@ -3292,10 +3288,122 @@ public static class ActionExecutor
 		return result;
 	}
 
+	private static List<string> SplitKeyTokens(string token)
+	{
+		List<string> tokens = new List<string>();
+		if (string.IsNullOrEmpty(token))
+		{
+			return tokens;
+		}
+
+		bool afterPlus = false;
+		for (int i = 0; i < token.Length;)
+		{
+			if (char.IsWhiteSpace(token[i]))
+			{
+				i++;
+				continue;
+			}
+
+			if (token[i] == '+')
+			{
+				if (afterPlus || tokens.Count == 0)
+				{
+					tokens.Add("+");
+					afterPlus = false;
+				}
+				else
+				{
+					afterPlus = true;
+				}
+				i++;
+				continue;
+			}
+
+			int start = i;
+			while (i < token.Length && !char.IsWhiteSpace(token[i]) && token[i] != '+')
+			{
+				i++;
+			}
+			tokens.Add(token.Substring(start, i - start));
+			afterPlus = false;
+		}
+
+		return tokens;
+	}
+
+	private static List<string> SplitHotkeySteps(string normalized, out bool hasStepSeparator)
+	{
+		List<string> chunks = new List<string>();
+		hasStepSeparator = false;
+		if (normalized == "," || normalized == ";")
+		{
+			chunks.Add(normalized);
+			return chunks;
+		}
+
+		int chunkStart = 0;
+		bool chunkHasToken = false;
+		bool expectKeyAfterPlus = false;
+
+		void Flush(int end)
+		{
+			string part = normalized.Substring(chunkStart, end - chunkStart).Trim();
+			if (part.Length > 0)
+			{
+				chunks.Add(part);
+			}
+		}
+
+		for (int i = 0; i < normalized.Length; i++)
+		{
+			char c = normalized[i];
+			if (char.IsWhiteSpace(c))
+			{
+				continue;
+			}
+
+			// 紧邻 '->' 优先识别为步进分隔符（如 "Ctrl+->X" 拆为 "Ctrl+" 与 "X"；要发送减号请用 "Ctrl + - > X" 或 "Ctrl+-->X"）
+			int sepLen = 0;
+			if (c == '-' && i + 1 < normalized.Length && normalized[i + 1] == '>')
+			{
+				sepLen = 2;
+			}
+			else if (c == '>' || ((c == ',' || c == ';') && !expectKeyAfterPlus))
+			{
+				sepLen = 1;
+			}
+			if (sepLen > 0)
+			{
+				hasStepSeparator = true;
+				Flush(i);
+				i += sepLen - 1;
+				chunkStart = i + 1;
+				chunkHasToken = false;
+				expectKeyAfterPlus = false;
+				continue;
+			}
+
+			if (c == '+')
+			{
+				bool isLiteralPlus = expectKeyAfterPlus || !chunkHasToken;
+				chunkHasToken = true;
+				expectKeyAfterPlus = !isLiteralPlus;
+				continue;
+			}
+
+			chunkHasToken = true;
+			expectKeyAfterPlus = false;
+		}
+
+		Flush(normalized.Length);
+		return chunks;
+	}
+
 	public static HotkeyStep ParseHotkeyStepToken(string token)
 	{
 		HotkeyStep step = new HotkeyStep { RawToken = token };
-		string[] pieces = token.Split(new char[] { '+', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+		List<string> pieces = SplitKeyTokens(token);
 		foreach (string piece in pieces)
 		{
 			string lower = piece.Trim().ToLowerInvariant();
@@ -3344,40 +3452,40 @@ public static class ActionExecutor
 			return details;
 		}
 
-		string normalized = hotkeyString.Trim().Replace("->", ",").Replace(">", ",");
+		string normalized = hotkeyString.Trim();
 
-		// 1. 如果包含显式步进分隔符（逗号 ',' 或分号 ';'）
-		if (normalized.Contains(',') || normalized.Contains(';'))
+		// 1. 如果包含显式步进分隔符（逗号 ','、分号 ';'、'->' 或 '>'，排除作为主键的 "Ctrl + ," / "Ctrl + ;" 等）
+		List<string> chunks = SplitHotkeySteps(normalized, out bool hasStepSeparator);
+		if (hasStepSeparator)
 		{
-			string[] chunks = normalized.Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
 			foreach (string chunk in chunks)
 			{
-				string trimmed = chunk.Trim();
-				if (!string.IsNullOrEmpty(trimmed))
+				HotkeyStep step = ParseHotkeyStepToken(chunk);
+				if (step.Modifiers.Count == 0 && step.MainKey == 0)
 				{
-					HotkeyStep step = ParseHotkeyStepToken(trimmed);
-					details.Steps.Add(step);
-					foreach (ushort mod in step.Modifiers)
-					{
-						if (!details.Modifiers.Contains(mod)) details.Modifiers.Add(mod);
-					}
-					if (step.MainKey != 0)
-					{
-						details.MainKey = step.MainKey;
-						details.SequenceKeys.Add(step.MainKey);
-					}
+					continue;
+				}
+				details.Steps.Add(step);
+				foreach (ushort mod in step.Modifiers)
+				{
+					if (!details.Modifiers.Contains(mod)) details.Modifiers.Add(mod);
+				}
+				if (step.MainKey != 0)
+				{
+					details.MainKey = step.MainKey;
+					details.SequenceKeys.Add(step.MainKey);
 				}
 			}
 			return details;
 		}
 
-		// 2. 无显式步进分隔符：解析以 '+' 或空格分隔的按键
-		string[] tokens = normalized.Split(new char[] { '+', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+		// 2. 无显式步进分隔符：解析以 '+' 或空格分隔的按键（保留字面量 '+' 主键）
+		List<string> tokens = SplitKeyTokens(normalized);
 		List<ushort> detectedModifiers = new List<ushort>();
 		List<ushort> detectedMainKeys = new List<ushort>();
 		List<string> rawNonModifiers = new List<string>();
 
-		for (int i = 0; i < tokens.Length; i++)
+		for (int i = 0; i < tokens.Count; i++)
 		{
 			string text = tokens[i].Trim().ToLowerInvariant();
 			switch (text)
@@ -3420,7 +3528,7 @@ public static class ActionExecutor
 		if (detectedMainKeys.Count > 1)
 		{
 			// 如果首项是修饰键（如 Alt），则将其作为第 1 步，后续每一个键作为独立步
-			if (detectedModifiers.Count > 0 && tokens.Length > detectedMainKeys.Count)
+			if (detectedModifiers.Count > 0 && tokens.Count > detectedMainKeys.Count)
 			{
 				string firstLower = tokens[0].Trim().ToLowerInvariant();
 				bool firstIsMod = (firstLower == "alt" || firstLower == "menu" || firstLower == "ctrl" || firstLower == "shift" || firstLower == "win");
@@ -3635,8 +3743,15 @@ public static class ActionExecutor
 			return 44;
 		case "pause":
 			return 19;
+		case "clear":
+			return 12;
+		case "apps":
+			return 93;
+		case "sleep":
+			return 95;
 		case "capslock":
 			return 20;
+		case "scroll":
 		case "scrolllock":
 			return 145;
 		case "numlock":
@@ -3679,9 +3794,11 @@ public static class ActionExecutor
 			return 179;
 		case "nexttrack":
 		case "medianext":
+		case "medianexttrack":
 			return 176;
 		case "mediaprev":
 		case "prevtrack":
+		case "mediaprevioustrack":
 			return 177;
 		case "stopmedia":
 		case "mediastop":

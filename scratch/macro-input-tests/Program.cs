@@ -2,6 +2,7 @@ using System.Reflection;
 using System.IO;
 using System.Security.Cryptography;
 using System.Windows;
+using System.Windows.Input;
 using WinPieGestures;
 
 internal static class Program
@@ -127,6 +128,77 @@ internal static class Program
                 MustThrow(() => ActionExecutor.ExecuteHotkey("Alt")); Exact((164, false), (164, true));
             });
             Run("empty hotkey produces no input", () => { ActionExecutor.ExecuteHotkey(""); Require(Events.Count == 0, "empty input emitted events"); });
+            Run("recorded Ctrl + comma/semicolon and Ctrl + plus chords", () =>
+            {
+                ActionExecutor.ExecuteHotkey(HotkeyRecorderBox.BuildHotkeyString(Key.OemComma, ModifierKeys.Control));
+                Exact((162, false), (188, false), (188, true), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey(HotkeyRecorderBox.BuildHotkeyString(Key.OemSemicolon, ModifierKeys.Control));
+                Exact((162, false), (186, false), (186, true), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl + +");
+                Exact((162, false), (187, false), (187, true), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl++");
+                Exact((162, false), (187, false), (187, true), (162, true));
+            });
+            Run("standalone comma, semicolon, and plus send their OEM keys", () =>
+            {
+                ActionExecutor.ExecuteHotkey(","); Exact((188, false), (188, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey(";"); Exact((186, false), (186, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("+"); Exact((187, false), (187, true));
+            });
+            Run("multi-step sequences preserve punctuation chords and skip trailing separators", () =>
+            {
+                ActionExecutor.ExecuteHotkey("Ctrl + , , Ctrl + ;");
+                Exact((162, false), (188, false), (188, true), (162, true), (162, false), (186, false), (186, true), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl + + , Ctrl + ,");
+                Exact((162, false), (187, false), (187, true), (162, true), (162, false), (188, false), (188, true), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl+K -> Ctrl+,");
+                Exact((162, false), (75, false), (75, true), (162, true), (162, false), (188, false), (188, true), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl+K,");
+                Exact((162, false), (75, false), (75, true), (162, true));
+            });
+            Run("arrow separators do not fabricate comma keys", () =>
+            {
+                ActionExecutor.ExecuteHotkey(">"); Require(Events.Count == 0, "'>' must not emit input");
+                Reset();
+                ActionExecutor.ExecuteHotkey("->"); Require(Events.Count == 0, "'->' must not emit input");
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl+>"); Exact((162, false), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl+->"); Exact((162, false), (162, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("Ctrl+-->Ctrl+C");
+                Exact((162, false), (189, false), (189, true), (162, true), (162, false), (67, false), (67, true), (162, true));
+            });
+            Run("fallback WPF keys map to virtual keys and unrecognized hotkeys are ignored", () =>
+            {
+                ActionExecutor.ExecuteHotkey(HotkeyRecorderBox.BuildHotkeyString(Key.Apps, ModifierKeys.None));
+                Exact((93, false), (93, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey(HotkeyRecorderBox.BuildHotkeyString(Key.MediaNextTrack, ModifierKeys.None));
+                Exact((176, false), (176, true));
+                foreach (string unrecognized in new[] { "OemOpenBrackets", "DefinitelyNotAKey", "hello world" })
+                {
+                    Reset();
+                    ActionExecutor.ExecuteHotkey(unrecognized);
+                    Require(Events.Count == 0, $"unrecognized hotkey '{unrecognized}' emitted {Events.Count} events");
+                }
+            });
+            Run("raw and plus-delimited key sequences send virtual key sequences", () =>
+            {
+                ActionExecutor.ExecuteHotkey("UU");
+                Exact((85, false), (85, true), (85, false), (85, true));
+                Reset();
+                ActionExecutor.ExecuteHotkey("U+U");
+                Exact((85, false), (85, true), (85, false), (85, true));
+            });
             Run("cancelled empty wheel does not clean up unrelated keys", () => CheckWheelCleanup("CancelGestureTracking", new object[] { "TestCancelled" }));
             Run("ending empty wheel does not clean up unrelated keys", () => CheckWheelCleanup("EndActiveGesture", new object[] { Type.Missing }));
         }
