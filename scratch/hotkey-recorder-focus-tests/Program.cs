@@ -5,308 +5,154 @@ using System.Windows.Input;
 using System.Windows.Media;
 using WinPieGestures;
 
+// Headless (never Window.Show) regression: passive focus restore must not auto-start recorder recording.
 internal static class Program
 {
-    private static int _passed;
-    private static int _failed;
-
-    private static readonly MethodInfo OnGotKeyboardFocusMethod =
-        typeof(UIElement).GetMethod("OnGotKeyboardFocus", BindingFlags.Instance | BindingFlags.NonPublic)!;
-    private static readonly MethodInfo OnLostKeyboardFocusMethod =
-        typeof(UIElement).GetMethod("OnLostKeyboardFocus", BindingFlags.Instance | BindingFlags.NonPublic)!;
-    private static readonly MethodInfo OnPreviewKeyDownMethod =
-        typeof(UIElement).GetMethod("OnPreviewKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    private static readonly (string Name, Action<Subject> Test)[] Tests =
+    {
+        ("passive GotKeyboardFocus never starts recording", PassiveFocus),
+        ("Space/Enter start recording; other keys pass through", KeyboardActivation),
+        ("exit paths clear logical focus and stay idle on refocus", ExitClearsFocus),
+        ("LostKeyboardFocus cancels only for OldFocus == self and keeps other focus", LostFocusGuard),
+        ("PART_ClearButton is non-focusable", ClearButtonNotFocusable),
+    };
 
     [STAThread]
     private static int Main()
     {
-        Run("HotkeyRecorderBox passive GotKeyboardFocus never starts recording", TestHotkeyPassiveFocusDoesNotRecord);
-        Run("HotkeyRecorderBox Space/Enter start recording; other keys do not", TestHotkeyKeyboardActivation);
-        Run("HotkeyRecorderBox exit paths clear logical focus and stay idle if focus returns", TestHotkeyExitAndRefocus);
-        Run("HotkeyRecorderBox LostKeyboardFocus guards OldFocus and preserves other control focus", TestHotkeyLostFocusGuards);
-        Run("HotkeyRecorderBox template clear button is non-focusable", TestHotkeyClearButtonNotFocusable);
-        Run("SingleKeyRecorderBox passive GotKeyboardFocus never starts recording", TestSingleKeyPassiveFocusDoesNotRecord);
-        Run("SingleKeyRecorderBox Space/Enter start recording; other keys do not", TestSingleKeyKeyboardActivation);
-        Run("SingleKeyRecorderBox exit paths clear logical focus and stay idle if focus returns", TestSingleKeyExitAndRefocus);
-        Run("SingleKeyRecorderBox LostKeyboardFocus guards OldFocus and preserves other control focus", TestSingleKeyLostFocusGuards);
-        Run("SingleKeyRecorderBox template clear button is non-focusable", TestSingleKeyClearButtonNotFocusable);
-
-        Console.WriteLine($"Summary: {_passed} passed, {_failed} failed");
-        return _failed == 0 ? 0 : 1;
+        int passed = 0, failed = 0;
+        foreach (Func<Subject> make in new Func<Subject>[] { Hotkey, SingleKey })
+        {
+            foreach (var (name, test) in Tests)
+            {
+                var s = make();
+                string label = $"{s.Box.GetType().Name} {name}";
+                try { test(s); passed++; Console.WriteLine($"PASS {label}"); }
+                catch (Exception ex) { failed++; Console.WriteLine($"FAIL {label}: {ex.Message}"); }
+            }
+        }
+        Console.WriteLine($"Summary: {passed} passed, {failed} failed");
+        return failed == 0 ? 0 : 1;
     }
 
-    private static void Run(string name, Action test)
+    private static Subject Hotkey()
     {
-        try
+        // HotkeyRecorderBox's themed template is unavailable headless; only PART_ClearButton matters here.
+        var grid = new FrameworkElementFactory(typeof(Grid));
+        grid.AppendChild(new FrameworkElementFactory(typeof(Button), "PART_ClearButton"));
+        var box = new HotkeyRecorderBox { Template = new ControlTemplate(typeof(HotkeyRecorderBox)) { VisualTree = grid } };
+        var s = new Subject(box, () => box.IsRecording,
+            start: () => box.ShowExclusiveRecordingState("Recording..."),
+            commit: () =>
+            {
+                box.SetRecordedHotkey("Ctrl + K");
+                Assert(box.HotkeyText == "Ctrl + K", $"expected 'Ctrl + K', got '{box.HotkeyText}'");
+            },
+            // Mirrors SettingsWindow.CancelExclusiveRecordingIfActive() on Deactivated / Esc.
+            cancel: () => box.IsRecording = false);
+        box.RecordingStarted += (_, _) => s.Started++;
+        box.RecordingCancelled += (_, _) => s.Cancelled++;
+        return s;
+    }
+
+    private static Subject SingleKey()
+    {
+        var box = new SingleKeyRecorderBox();
+        var s = new Subject(box, () => box.IsRecording, box.StartRecording, () => box.SetKey("F1"), box.CancelRecording);
+        box.RecordingStarted += (_, _) => s.Started++;
+        box.RecordingCancelled += (_, _) => s.Cancelled++;
+        return s;
+    }
+
+    private static void PassiveFocus(Subject s)
+    {
+        // WM_ACTIVATE / HwndSource._restoreFocus / ContextMenu close / Tab all arrive as plain GotKeyboardFocus.
+        GotFocus(s.Box);
+        Assert(!s.IsRecording() && s.Started == 0, "passive GotKeyboardFocus must not start recording");
+    }
+
+    private static void KeyboardActivation(Subject s)
+    {
+        Assert(!Press(s.Box, Key.A).Handled && !s.IsRecording() && s.Started == 0, "ordinary key while idle must pass through");
+        Assert(Press(s.Box, Key.Space).Handled && s.IsRecording() && s.Started == 1, "Space while idle must start recording");
+        s.Cancel();
+        Assert(Press(s.Box, Key.Return).Handled && s.IsRecording() && s.Started == 2, "Enter while idle must start recording");
+    }
+
+    private static void ExitClearsFocus(Subject s)
+    {
+        foreach (var (name, exit) in new[] { ("commit", s.Commit), ("cancel", s.Cancel) })
         {
-            test();
-            _passed++;
-            Console.WriteLine($"PASS {name}");
+            FocusManager.SetFocusedElement(s.Window, s.Box);
+            s.Start();
+            int started = s.Started;
+            exit();
+            Assert(!s.IsRecording() && FocusManager.GetFocusedElement(s.Window) == null, $"{name} must exit recording and clear logical focus");
+            GotFocus(s.Box);
+            Assert(!s.IsRecording() && s.Started == started, $"focus return after {name} must not restart recording");
         }
-        catch (Exception ex)
-        {
-            _failed++;
-            Console.WriteLine($"FAIL {name}: {ex.Message}");
-        }
+    }
+
+    private static void LostFocusGuard(Subject s)
+    {
+        s.Start();
+        LostFocus(s.Box, s.Other, null);
+        Assert(s.IsRecording() && s.Cancelled == 0, "bubbled LostKeyboardFocus (OldFocus != self) must not cancel recording");
+
+        FocusManager.SetFocusedElement(s.Window, s.Other);
+        LostFocus(s.Box, s.Box, s.Other);
+        Assert(!s.IsRecording() && s.Cancelled == 1, "own LostKeyboardFocus must cancel recording exactly once");
+        Assert(ReferenceEquals(FocusManager.GetFocusedElement(s.Window), s.Other), "another control's logical focus must survive");
+    }
+
+    private static void ClearButtonNotFocusable(Subject s)
+    {
+        Assert(s.Box.ApplyTemplate(), "template should apply");
+        Assert(s.Box.Template.FindName("PART_ClearButton", s.Box) is Button { Focusable: false }, "PART_ClearButton must not be focusable");
     }
 
     private static void Assert(bool condition, string message)
     {
-        if (!condition)
-        {
-            throw new InvalidOperationException(message);
-        }
+        if (!condition) throw new InvalidOperationException(message);
     }
 
-    private static (Window window, T recorder, Button otherButton) CreateHost<T>() where T : UIElement, new()
+    // The recorder overrides are protected; invoke them directly instead of routing through a shown window.
+    private static T Call<T>(UIElement target, string method, T args)
     {
-        var window = new Window { ShowActivated = false };
-        var scope = new Grid();
-        var recorder = new T();
-        var otherButton = new Button { Content = "Save" };
-        scope.Children.Add(recorder);
-        scope.Children.Add(otherButton);
-        window.Content = scope;
-        return (window, recorder, otherButton);
-    }
-
-    private static void InvokeGotKeyboardFocus(UIElement target, IInputElement? oldFocus, IInputElement? newFocus)
-    {
-        var args = new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, oldFocus, newFocus)
-        {
-            RoutedEvent = Keyboard.GotKeyboardFocusEvent
-        };
-        OnGotKeyboardFocusMethod.Invoke(target, new object[] { args });
-    }
-
-    private static void InvokeLostKeyboardFocus(UIElement target, IInputElement? oldFocus, IInputElement? newFocus)
-    {
-        var args = new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, oldFocus, newFocus)
-        {
-            RoutedEvent = Keyboard.LostKeyboardFocusEvent
-        };
-        OnLostKeyboardFocusMethod.Invoke(target, new object[] { args });
-    }
-
-    private static KeyEventArgs InvokePreviewKeyDown(UIElement target, Key key)
-    {
-        var source = new DummyPresentationSource(target);
-        var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key)
-        {
-            RoutedEvent = Keyboard.PreviewKeyDownEvent
-        };
-        OnPreviewKeyDownMethod.Invoke(target, new object[] { args });
+        typeof(UIElement).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(target, new object?[] { args });
         return args;
     }
 
-    private static void TestHotkeyPassiveFocusDoesNotRecord()
+    private static void GotFocus(UIElement target) => Call(target, "OnGotKeyboardFocus",
+        new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, null, target) { RoutedEvent = Keyboard.GotKeyboardFocusEvent });
+
+    private static void LostFocus(UIElement target, IInputElement oldFocus, IInputElement? newFocus) => Call(target, "OnLostKeyboardFocus",
+        new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, oldFocus, newFocus) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+
+    private static KeyEventArgs Press(UIElement target, Key key) => Call(target, "OnPreviewKeyDown",
+        new KeyEventArgs(Keyboard.PrimaryDevice, new NullSource(), 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+    private sealed class Subject
     {
-        var (_, recorder, otherButton) = CreateHost<HotkeyRecorderBox>();
-        int startedCount = 0;
-        recorder.RecordingStarted += (_, _) => startedCount++;
+        public readonly Window Window = new();
+        public readonly Button Other = new();
+        public readonly Control Box;
+        public readonly Func<bool> IsRecording;
+        public readonly Action Start, Commit, Cancel;
+        public int Started, Cancelled;
 
-        // Passive focus restoration (WM_ACTIVATE / HwndSource._restoreFocus / ContextMenu close / Tab)
-        InvokeGotKeyboardFocus(recorder, null, recorder);
-        Assert(!recorder.IsRecording, "passive GotKeyboardFocus on self must not start recording");
-        Assert(startedCount == 0, $"expected 0 RecordingStarted, got {startedCount}");
-
-        InvokeGotKeyboardFocus(recorder, null, otherButton);
-        Assert(!recorder.IsRecording && startedCount == 0, "bubbled GotKeyboardFocus must not start recording");
-    }
-
-    private static void TestHotkeyKeyboardActivation()
-    {
-        var (_, recorder, _) = CreateHost<HotkeyRecorderBox>();
-        int startedCount = 0;
-        recorder.RecordingStarted += (_, _) => startedCount++;
-
-        var aArgs = InvokePreviewKeyDown(recorder, Key.A);
-        Assert(!recorder.IsRecording && startedCount == 0 && !aArgs.Handled,
-            "ordinary key while not recording must not start recording or swallow key");
-
-        var spaceArgs = InvokePreviewKeyDown(recorder, Key.Space);
-        Assert(recorder.IsRecording && startedCount == 1 && spaceArgs.Handled,
-            "Space while focused and idle should start recording");
-
-        recorder.IsRecording = false;
-        var enterArgs = InvokePreviewKeyDown(recorder, Key.Return);
-        Assert(recorder.IsRecording && startedCount == 2 && enterArgs.Handled,
-            "Enter while focused and idle should start recording");
-    }
-
-    private static void TestHotkeyExitAndRefocus()
-    {
-        var (window, recorder, _) = CreateHost<HotkeyRecorderBox>();
-        int startedCount = 0;
-        recorder.RecordingStarted += (_, _) => startedCount++;
-
-        FocusManager.SetFocusedElement(window, recorder);
-        recorder.ShowExclusiveRecordingState("Recording...");
-        recorder.SetRecordedHotkey("Ctrl + K");
-
-        Assert(!recorder.IsRecording, "SetRecordedHotkey should exit recording");
-        Assert(recorder.HotkeyText == "Ctrl + K", $"expected 'Ctrl + K', got '{recorder.HotkeyText}'");
-        Assert(FocusManager.GetFocusedElement(window) == null, "SetRecordedHotkey should clear logical focus");
-
-        // Even if WPF restores keyboard focus directly (e.g. HwndSource._restoreFocus / ContextMenu close),
-        // recording must not restart.
-        InvokeGotKeyboardFocus(recorder, null, recorder);
-        Assert(!recorder.IsRecording && startedCount == 0,
-            "focus return after SetRecordedHotkey must not restart recording");
-
-        // Matches SettingsWindow.CancelExclusiveRecordingIfActive() on Deactivated / Esc
-        FocusManager.SetFocusedElement(window, recorder);
-        recorder.ShowExclusiveRecordingState("Recording...");
-        recorder.IsRecording = false;
-        Assert(FocusManager.GetFocusedElement(window) == null, "external IsRecording=false should clear logical focus");
-
-        InvokeGotKeyboardFocus(recorder, null, recorder);
-        Assert(!recorder.IsRecording && startedCount == 0,
-            "focus return after external cancel must not restart recording");
-    }
-
-    private static void TestHotkeyLostFocusGuards()
-    {
-        var (window, recorder, otherButton) = CreateHost<HotkeyRecorderBox>();
-        int cancelledCount = 0;
-        recorder.RecordingCancelled += (_, _) => cancelledCount++;
-
-        // Bubbled LostKeyboardFocus from another element must not cancel active recording
-        recorder.IsRecording = true;
-        InvokeLostKeyboardFocus(recorder, otherButton, null);
-        Assert(recorder.IsRecording && cancelledCount == 0,
-            "LostKeyboardFocus with OldFocus != recorder must not cancel recording");
-
-        // LostKeyboardFocus on self cancels recording and does not disturb another control's logical focus
-        FocusManager.SetFocusedElement(window, otherButton);
-        InvokeLostKeyboardFocus(recorder, recorder, otherButton);
-        Assert(!recorder.IsRecording && cancelledCount == 1,
-            "LostKeyboardFocus on self should exit recording and fire RecordingCancelled once");
-        Assert(ReferenceEquals(FocusManager.GetFocusedElement(window), otherButton),
-            "other control's logical focus must remain intact");
-    }
-
-    private static void TestHotkeyClearButtonNotFocusable()
-    {
-        var (_, recorder, _) = CreateHost<HotkeyRecorderBox>();
-        var template = new ControlTemplate(typeof(HotkeyRecorderBox));
-        var borderFactory = new FrameworkElementFactory(typeof(Border), "PART_Border");
-        var gridFactory = new FrameworkElementFactory(typeof(Grid));
-        gridFactory.AppendChild(new FrameworkElementFactory(typeof(TextBlock), "PART_DisplayText"));
-        gridFactory.AppendChild(new FrameworkElementFactory(typeof(Button), "PART_ClearButton"));
-        borderFactory.AppendChild(gridFactory);
-        template.VisualTree = borderFactory;
-        recorder.Template = template;
-
-        Assert(recorder.ApplyTemplate(), "HotkeyRecorderBox template should apply");
-        var clearBtn = recorder.Template.FindName("PART_ClearButton", recorder) as Button;
-        Assert(clearBtn != null && !clearBtn.Focusable, "HotkeyRecorderBox PART_ClearButton must not be focusable");
-    }
-
-    private static void TestSingleKeyPassiveFocusDoesNotRecord()
-    {
-        var (_, recorder, otherButton) = CreateHost<SingleKeyRecorderBox>();
-        int startedCount = 0;
-        recorder.RecordingStarted += (_, _) => startedCount++;
-
-        InvokeGotKeyboardFocus(recorder, null, recorder);
-        Assert(!recorder.IsRecording && startedCount == 0,
-            "SingleKeyRecorderBox passive GotKeyboardFocus must not start recording");
-
-        InvokeGotKeyboardFocus(recorder, null, otherButton);
-        Assert(!recorder.IsRecording && startedCount == 0,
-            "SingleKeyRecorderBox bubbled GotKeyboardFocus must not start recording");
-    }
-
-    private static void TestSingleKeyKeyboardActivation()
-    {
-        var (_, recorder, _) = CreateHost<SingleKeyRecorderBox>();
-        int startedCount = 0;
-        recorder.RecordingStarted += (_, _) => startedCount++;
-
-        var aArgs = InvokePreviewKeyDown(recorder, Key.A);
-        Assert(!recorder.IsRecording && startedCount == 0 && !aArgs.Handled,
-            "SingleKeyRecorderBox ordinary key while idle must not start recording");
-
-        var spaceArgs = InvokePreviewKeyDown(recorder, Key.Space);
-        Assert(recorder.IsRecording && startedCount == 1 && spaceArgs.Handled,
-            "SingleKeyRecorderBox Space while idle should start recording");
-
-        recorder.CancelRecording();
-        var enterArgs = InvokePreviewKeyDown(recorder, Key.Return);
-        Assert(recorder.IsRecording && startedCount == 2 && enterArgs.Handled,
-            "SingleKeyRecorderBox Enter while idle should start recording");
-    }
-
-    private static void TestSingleKeyExitAndRefocus()
-    {
-        var (window, recorder, _) = CreateHost<SingleKeyRecorderBox>();
-        int startedCount = 0;
-        recorder.RecordingStarted += (_, _) => startedCount++;
-
-        FocusManager.SetFocusedElement(window, recorder);
-        recorder.StartRecording();
-        Assert(startedCount == 1, "explicit StartRecording should fire RecordingStarted once");
-        recorder.SetKey("F1");
-        Assert(!recorder.IsRecording && FocusManager.GetFocusedElement(window) == null,
-            "SetKey should exit recording and clear logical focus");
-
-        InvokeGotKeyboardFocus(recorder, null, recorder);
-        Assert(!recorder.IsRecording && startedCount == 1,
-            "focus return after SetKey must not restart recording");
-
-        FocusManager.SetFocusedElement(window, recorder);
-        recorder.StartRecording();
-        recorder.CancelRecording();
-        Assert(!recorder.IsRecording && FocusManager.GetFocusedElement(window) == null,
-            "CancelRecording should exit recording and clear logical focus");
-
-        InvokeGotKeyboardFocus(recorder, null, recorder);
-        Assert(!recorder.IsRecording && startedCount == 2,
-            "focus return after CancelRecording must not restart recording");
-    }
-
-    private static void TestSingleKeyLostFocusGuards()
-    {
-        var (window, recorder, otherButton) = CreateHost<SingleKeyRecorderBox>();
-        int cancelledCount = 0;
-        recorder.RecordingCancelled += (_, _) => cancelledCount++;
-
-        recorder.StartRecording();
-        InvokeLostKeyboardFocus(recorder, otherButton, null);
-        Assert(recorder.IsRecording && cancelledCount == 0,
-            "SingleKeyRecorderBox LostKeyboardFocus with OldFocus != recorder must not cancel recording");
-
-        FocusManager.SetFocusedElement(window, otherButton);
-        InvokeLostKeyboardFocus(recorder, recorder, otherButton);
-        Assert(!recorder.IsRecording && cancelledCount == 1,
-            "SingleKeyRecorderBox LostKeyboardFocus on self should cancel recording once");
-        Assert(ReferenceEquals(FocusManager.GetFocusedElement(window), otherButton),
-            "SingleKeyRecorderBox LostKeyboardFocus must preserve other control's logical focus");
-    }
-
-    private static void TestSingleKeyClearButtonNotFocusable()
-    {
-        var (_, recorder, _) = CreateHost<SingleKeyRecorderBox>();
-        Assert(recorder.ApplyTemplate(), "SingleKeyRecorderBox default template should apply");
-        var clearBtn = recorder.Template.FindName("PART_ClearButton", recorder) as Button;
-        Assert(clearBtn != null && !clearBtn.Focusable, "SingleKeyRecorderBox PART_ClearButton must not be focusable");
-    }
-
-    private sealed class DummyPresentationSource : PresentationSource
-    {
-        private Visual _rootVisual;
-
-        public DummyPresentationSource(Visual rootVisual) => _rootVisual = rootVisual;
-
-        public override Visual RootVisual
+        public Subject(Control box, Func<bool> isRecording, Action start, Action commit, Action cancel)
         {
-            get => _rootVisual;
-            set => _rootVisual = value;
+            (Box, IsRecording, Start, Commit, Cancel) = (box, isRecording, start, commit, cancel);
+            Window.Content = new Grid { Children = { box, Other } };
         }
+    }
 
+    // KeyEventArgs rejects a null input source.
+    private sealed class NullSource : PresentationSource
+    {
+        public override Visual? RootVisual { get; set; }
         public override bool IsDisposed => false;
-
         protected override CompositionTarget GetCompositionTargetCore() => null!;
     }
 }

@@ -87,10 +87,6 @@ public class HotkeyRecorderBox : Control
 
 	private void StartRecordingSession()
 	{
-		if (IsRecording)
-		{
-			return;
-		}
 		Focus();
 		_sessionModifiers.Clear();
 		_currentPressedKey = Key.None;
@@ -120,11 +116,8 @@ public class HotkeyRecorderBox : Control
 	protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
 	{
 		base.OnLostKeyboardFocus(e);
-		if (!ReferenceEquals(e.OldFocus, this))
-		{
-			return;
-		}
-		if (IsRecording)
+		// 冒泡自子元素的失焦不代表录制框自身失焦。
+		if (ReferenceEquals(e.OldFocus, this) && IsRecording)
 		{
 			CommitModifierIfAny();
 			IsRecording = false;
@@ -148,10 +141,7 @@ public class HotkeyRecorderBox : Control
 		}
 
 		e.Handled = true;
-		if (e.IsRepeat)
-		{
-			return;
-		}
+		if (e.IsRepeat) return;
 		Key val = (e.Key == Key.System) ? e.SystemKey : e.Key;
 		if (val == Key.ImeProcessed) val = e.ImeProcessedKey;
 
@@ -438,27 +428,19 @@ public class HotkeyRecorderBox : Control
 		}
 	}
 
+	// 同时清除逻辑焦点：否则窗口重新激活或菜单关闭时 WPF 会把键盘焦点还给录制框。
 	private void ClearRecorderFocus()
 	{
-		DependencyObject? focusScope = FocusManager.GetFocusScope(this);
-		if (focusScope != null && ReferenceEquals(FocusManager.GetFocusedElement(focusScope), this))
-		{
-			FocusManager.SetFocusedElement(focusScope, null);
-		}
-		if (ReferenceEquals(Keyboard.FocusedElement, this))
-		{
-			Keyboard.ClearFocus();
-		}
+		DependencyObject focusScope = FocusManager.GetFocusScope(this);
+		if (ReferenceEquals(FocusManager.GetFocusedElement(focusScope), this)) FocusManager.SetFocusedElement(focusScope, null);
+		if (ReferenceEquals(Keyboard.FocusedElement, this)) Keyboard.ClearFocus();
 	}
 
 	private static void OnIsRecordingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
 	{
 		if (d is HotkeyRecorderBox hotkeyRecorderBox)
 		{
-			if (e.OldValue is true && e.NewValue is false)
-			{
-				hotkeyRecorderBox.ClearRecorderFocus();
-			}
+			if (e.NewValue is false) hotkeyRecorderBox.ClearRecorderFocus();
 			hotkeyRecorderBox.UpdateVisualDisplay();
 		}
 	}

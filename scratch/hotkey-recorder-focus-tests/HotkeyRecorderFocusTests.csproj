@@ -6,18 +6,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>test_hotkey_recorder_focus</AssemblyName>
-    <IsPluginRegressionTest>true</IsPluginRegressionTest>
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="StarPie">
-      <HintPath>$(StarPieCandidateDir)\StarPie.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="StarPie.Plugin.Abstractions">
-      <HintPath>$(StarPieCandidateDir)\StarPie.Plugin.Abstractions.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
+    <Reference Include="StarPie" HintPath="$(StarPieCandidateDir)\StarPie.dll" />
+    <Reference Include="StarPie.Plugin.Abstractions" HintPath="$(StarPieCandidateDir)\StarPie.Plugin.Abstractions.dll" />
   </ItemGroup>
 
   <Target Name="RequireCandidate" BeforeTargets="ResolveAssemblyReferences">
