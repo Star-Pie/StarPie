@@ -183,6 +183,7 @@ public class SingleKeyRecorderBox : Control
 
 		if (_clearButton != null)
 		{
+			_clearButton.Focusable = false;
 			_clearButton.ToolTip = I18n.T("KeyMapClearKey") ?? "Clear key";
 			_clearButton.Click += (s, e) =>
 			{
@@ -212,7 +213,6 @@ public class SingleKeyRecorderBox : Control
 	{
 		if (!IsRecording) return;
 		IsRecording = false;
-		Keyboard.ClearFocus();
 		RecordingCancelled?.Invoke(this, EventArgs.Empty);
 		UpdateVisualDisplay();
 	}
@@ -229,7 +229,6 @@ public class SingleKeyRecorderBox : Control
 	{
 		SelectedKey = KeyMapCodec.NormalizeKeyName(keyName);
 		IsRecording = false;
-		Keyboard.ClearFocus();
 		UpdateVisualDisplay();
 	}
 
@@ -251,31 +250,30 @@ public class SingleKeyRecorderBox : Control
 		}
 	}
 
-	protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
-	{
-		base.OnGotKeyboardFocus(e);
-		StartRecording();
-	}
-
 	protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
 	{
 		base.OnLostKeyboardFocus(e);
-		if (IsRecording)
-		{
-			CancelRecording();
-		}
+		// 冒泡自子元素的失焦不代表录制框自身失焦；CancelRecording 自带未录制守卫。
+		if (ReferenceEquals(e.OldFocus, this)) CancelRecording();
 	}
 
 	protected override void OnPreviewKeyDown(KeyEventArgs e)
 	{
 		if (!IsRecording)
 		{
+			if (!e.IsRepeat && (e.Key == Key.Space || e.Key == Key.Return) && Keyboard.Modifiers == ModifierKeys.None)
+			{
+				e.Handled = true;
+				StartRecording();
+				return;
+			}
 			base.OnPreviewKeyDown(e);
 			return;
 		}
 
 		// 拦截所有按键事件：防止 Tab 焦点跳转、Enter 触发窗口默认保存、Esc 触发窗口取消关闭
 		e.Handled = true;
+		if (e.IsRepeat) return;
 
 		Key key = (e.Key == Key.System) ? e.SystemKey : e.Key;
 		if (key == Key.ImeProcessed)
@@ -342,7 +340,6 @@ public class SingleKeyRecorderBox : Control
 		// 5. 提交有效单键
 		SelectedKey = canonical;
 		IsRecording = false;
-		Keyboard.ClearFocus();
 		UpdateVisualDisplay();
 		KeySelected?.Invoke(this, canonical);
 	}
@@ -445,10 +442,19 @@ public class SingleKeyRecorderBox : Control
 		}
 	}
 
+	// 同时清除逻辑焦点：否则窗口重新激活或菜单关闭时 WPF 会把键盘焦点还给录制框。
+	private void ClearRecorderFocus()
+	{
+		DependencyObject focusScope = FocusManager.GetFocusScope(this);
+		if (ReferenceEquals(FocusManager.GetFocusedElement(focusScope), this)) FocusManager.SetFocusedElement(focusScope, null);
+		if (ReferenceEquals(Keyboard.FocusedElement, this)) Keyboard.ClearFocus();
+	}
+
 	private static void OnIsRecordingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
 	{
 		if (d is SingleKeyRecorderBox recorder)
 		{
+			if (e.NewValue is false) recorder.ClearRecorderFocus();
 			recorder.UpdateVisualDisplay();
 		}
 	}

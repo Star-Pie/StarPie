@@ -799,7 +799,7 @@ public partial class SettingsWindow : Window
 			return;
 		}
 
-		// 热键录入框一拿到键盘焦点就进入录制态，而窗口级 PreviewKeyDown 是先于控件的 tunnel，
+		// 热键录入框处于录制态时，窗口级 PreviewKeyDown 先于控件 tunnel，
 		// 不豁免就会把 Ctrl+0 / Ctrl+加 / Ctrl+减 直接吃掉，导致这三个组合键永远录不进去。
 		if (Keyboard.FocusedElement is HotkeyRecorderBox { IsRecording: true })
 		{
