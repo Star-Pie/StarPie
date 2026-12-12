@@ -8,6 +8,7 @@ namespace WinPieGestures;
 /// <summary>只在读取旧数据及排除已退役的安装包时识别旧身份。插件清单不能扩展这张表。</summary>
 internal static class LegacyActionMigration
 {
+    internal const string OldOcrVerb = "StarPie.Builtin.ScreenOCR";
     private const string Prefix = "starpie.builtin.";
     private static readonly Dictionary<string, string> Retired = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -94,6 +95,7 @@ internal static class LegacyActionMigration
             }
             if (string.Equals(item.Type?.Trim(), "TileRestore", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(item.Parameter))
                 item.Parameter = WindowTiler.RestoreParam;
+            if (type == "ShellTool" && item.Parameter == OldOcrVerb) item.Parameter = "builtin_ocr";
             item.Type = type;
             if (disabled.Contains(type))
             {

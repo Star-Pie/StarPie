@@ -44,6 +44,41 @@ foreach (var (type, value) in parameters)
     old.PluginActionRef = new() { PluginId = "example.other", ContributionId = "stale" };
     Check(!PluginActionRequest.TryCreate(old, out _) && old.IsMenuActionAvailable, type + " must not use stale reference");
 }
+// Intercept after routing/validation and before the first real host side effect.
+var calls = new List<(NativeAction Action, string? Monitor, bool Private)>();
+ActionExecutor.NativeExecutionOverride = (action, monitor, privacy) => { calls.Add((action, monitor, privacy)); return true; };
+try
+{
+    foreach (var (type, parameter) in parameters)
+    {
+        int prior = calls.Count;
+        var item = new ActionItem { Type = type, Parameter = parameter };
+        var context = new ActionExecutionContext(0, 0, "fixture", () => true, null, new ActionContext(), default);
+        var queued = new ActionEnvelope(ActionPanelManager.Prepare(item)!, context, type == "Launch" ? "monitor" : null);
+        item.Parameter = "edited";
+        Check(ActionExecutor.ProcessActionEnvelope(queued) && calls.Count == prior + 1 && calls[^1].Private &&
+            calls[^1].Action.Type == type && calls[^1].Action.Parameter == parameter, type + " panel consumer");
+        Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(queued.Action)) && calls.Count == prior + 2 &&
+            !calls[^1].Private && calls[^1].Action.Type == type, type + " wheel consumer");
+    }
+    var invalid = new ActionItem { Type = "Command", Parameter = "sentinel", ExtensionData = new() { ["launchMode"] = "1" } };
+    int before = calls.Count;
+    var guard = new ActionExecutionContext(0, 0, "fixture", () => true, null, new ActionContext(), default);
+    Check(!ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(invalid, guard)) && calls.Count == before, "bad permissions never reach native execution");
+    foreach (var type in new[] { "Launch", "Command", "ShellTool" })
+    {
+        var fields = NativeActionFields.Extra(type).Single();
+        Check(fields.Options?.Count == 3 && fields.DefaultValue == "Default", type + " three-state editor");
+        foreach (var mode in Enum.GetValues<ProcessLaunchMode>())
+        {
+            var item = new ActionItem { Type = type, Parameter = "Windows.Terminal", RunAsStandardUser = true,
+                ExtensionData = new() { [NativeAction.ModeKey] = mode.ToString() } };
+            Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(item, guard)) && calls[^1].Action.Mode == mode,
+                type + " explicit permission " + mode);
+        }
+    }
+}
+finally { ActionExecutor.ResetTestSeams(); }
 var command = Old("Command");
 var panel = Old("Launch", "demo.exe");
 panel.RunAsStandardUser = true;
@@ -86,4 +121,5 @@ Check(json.RootElement.GetProperty("entries").EnumerateArray().All(e => !e.TryGe
 var manifest = JsonSerializer.Deserialize<PluginManifest>("""{"ClaimedTypes":"malformed obsolete value"}""")!;
 Check(!JsonSerializer.Serialize(manifest).Contains("ClaimedTypes") && typeof(PluginManifest).GetProperty("ClaimedTypes")!.IsDefined(typeof(ObsoleteAttribute)), "ignored manifest and retained SDK member");
 Check(!PluginHost.IsInitialized, "no plugin runtime needed");
+AppLogger.Shutdown();
 Console.WriteLine($"PASS: {checks} native action checks");

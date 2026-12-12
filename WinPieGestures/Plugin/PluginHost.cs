@@ -1055,7 +1055,7 @@ internal static class PluginHost
             foreach (string directory in Directory.GetDirectories(PluginPaths.Root))
             {
                 string name = Path.GetFileName(directory);
-                if (name.StartsWith(".pending-delete", StringComparison.OrdinalIgnoreCase)) continue;
+                if (name.StartsWith(".pending-delete", StringComparison.OrdinalIgnoreCase) || LegacyActionMigration.IsRetired(name)) continue;
                 if (!File.Exists(PluginPaths.GetManifestPath(directory))) continue;
 
                 PluginScanResult scan = PluginScanner.ScanInstalledPlugin(directory);

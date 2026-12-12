@@ -242,6 +242,8 @@ internal static class Program
         var launch = new ActionItem { Type = "Launch", Parameter = "fixture.exe" };
         var child = new ActionItem { Type = "Plugin", PluginActionRef = new()
             { PluginId = "starpie.builtin.launch", ContributionId = "launch" } };
+        LegacyActionMigration.Upgrade(new AppConfig { CancelAction = child }, System.IO.Path.Combine(AppContext.BaseDirectory, "absent-registry.json"));
+        Check(child.Type == "Launch" && child.PluginActionRef == null, "legacy child migrated before editing");
         launch.SubActions = new() { child };
         global.EnsureLayers();
         global.Actions[0] = launch;
