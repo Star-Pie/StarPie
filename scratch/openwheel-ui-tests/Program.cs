@@ -474,27 +474,27 @@ internal static class Program
         Check(config.PinnedNavUpVkCode == PinnedArrowNavigation.Up && config.PinnedNavConfirmVkCode == PinnedArrowNavigation.Confirm &&
             !resetNavBtn.IsEnabled, "Reset defaults restores standard arrow + Enter keybindings");
 
-        // Offscreen verification of OfficialPluginsOnboardingDialog crisp ClearType rendering & effect-free ancestor tree.
-        var onboarding = new OfficialPluginsOnboardingDialog();
-        Check(TextOptions.GetTextFormattingMode(onboarding) == TextFormattingMode.Display &&
-            TextOptions.GetTextRenderingMode(onboarding) == TextRenderingMode.ClearType &&
-            RenderOptions.GetClearTypeHint(onboarding) == ClearTypeHint.Enabled &&
-            onboarding.UseLayoutRounding && onboarding.SnapsToDevicePixels,
-            "OfficialPluginsOnboardingDialog matches SettingsWindow crisp Display+ClearType typography settings");
-        foreach (string ctrlName in new[] { "TitleTextBlock", "IntroTextBlock", "ChannelLabelTextBlock", "ChannelComboBox", "InstallButton" })
+        // Offscreen verification of Plugin market crisp ClearType rendering & effect-free ancestor tree.
+        Check(settings.FindName("OfficialPluginsOnboardingBanner") == null, "retired installer is absent from the marketplace");
+        Check(TextOptions.GetTextFormattingMode(settings) == TextFormattingMode.Display &&
+            TextOptions.GetTextRenderingMode(settings) == TextRenderingMode.ClearType &&
+            RenderOptions.GetClearTypeHint(settings) == ClearTypeHint.Enabled &&
+            settings.UseLayoutRounding && settings.SnapsToDevicePixels,
+            "Plugin market matches SettingsWindow crisp Display+ClearType typography settings");
+        foreach (string ctrlName in new[] { "OfficialPluginsStatusText", "PluginsOfflineGuideText", "PluginDownloadChannelComboBox", "ProbePluginSourcesButton", "RefreshOfficialPluginsButton" })
         {
-            DependencyObject? cur = (DependencyObject)onboarding.FindName(ctrlName)!;
+            DependencyObject? cur = (DependencyObject)settings.FindName(ctrlName)!;
             while (cur != null)
             {
                 if (cur is UIElement ui)
-                    Check(ui.Effect == null, $"OfficialPluginsOnboardingDialog ancestor of {ctrlName} ({ui.GetType().Name}) has no ShaderEffect blur");
+                    Check(ui.Effect == null, $"Plugin market ancestor of {ctrlName} ({ui.GetType().Name}) has no ShaderEffect blur");
                 cur = VisualTreeHelper.GetParent(cur) ?? LogicalTreeHelper.GetParent(cur);
             }
         }
-        var comboBox = (ComboBox)onboarding.FindName("ChannelComboBox")!;
+        var comboBox = (ComboBox)settings.FindName("PluginDownloadChannelComboBox")!;
         comboBox.ApplyTemplate();
         var dropDownBorder = (Border)comboBox.Template.FindName("dropDownBorder", comboBox)!;
-        Check(dropDownBorder.Effect == null, "OfficialPluginsOnboardingDialog ComboBox dropdown border separates shadow from text");
+        Check(dropDownBorder.Effect == null, "Plugin market ComboBox dropdown border separates shadow from text");
 
         // Issue #264: Compact description badges (?) replace static inline descriptions by default while live readouts stay visible.
         var hintPairs = (List<(TextBlock Desc, Border Badge)>)typeof(SettingsWindow).GetField("_descriptionHintPairs", InstanceFlags)!.GetValue(settings)!;

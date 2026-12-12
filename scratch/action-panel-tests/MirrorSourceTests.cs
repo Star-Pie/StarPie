@@ -25,10 +25,10 @@ internal static partial class Program
         try
         {
             string before = JsonSerializer.Serialize(ConfigManager.CurrentConfig);
-            var dialog = new OfficialPluginsOnboardingDialog(); Layout(dialog, 800, 700);
-            var channels = Descendants(dialog.Content!).OfType<ComboBox>().Single(item => item.Name == "ChannelComboBox");
-            Check(channels.SelectedItem is ComboBoxItem { Tag: "atomgit" } && fake.Requests.Count == 0, "first-run dialog defaults to AtomGit with zero network before consent");
-            Check(JsonSerializer.Serialize(ConfigManager.CurrentConfig) == before, "opening first-run dialog does not persist source or other config"); dialog.Close();
+            var bundled = OfficialPluginClient.LoadBundledCatalog();
+            Check(bundled.Modules.Count > 0 && bundled.Modules.All(m => !LegacyActionMigration.IsRetired(m.Id)) && fake.Requests.Count == 0,
+                "first-run catalog excludes retired modules with zero network before consent");
+            Check(JsonSerializer.Serialize(ConfigManager.CurrentConfig) == before, "reading bundled catalog does not persist source or other config");
             Drain(MirrorDownloads(fake, sandbox));
         }
         finally

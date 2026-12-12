@@ -12,6 +12,10 @@
     <Compile Include="test_onboarding.cs" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\WinPieGestures\WinPieGestures.csproj" />
+    <Reference Include="StarPie" HintPath="$(LegacyStarPieCandidateDir)\StarPie.dll" />
+    <Reference Include="StarPie.Plugin.Abstractions" HintPath="$(LegacyStarPieCandidateDir)\StarPie.Plugin.Abstractions.dll" />
   </ItemGroup>
+  <Target Name="RequireCandidate" BeforeTargets="ResolveReferences" Condition="!Exists('$(LegacyStarPieCandidateDir)\StarPie.dll')">
+    <Error Text="Specify LegacyStarPieCandidateDir for this suite. The onboarding UI exists only in pre-migration builds." />
+  </Target>
 </Project>

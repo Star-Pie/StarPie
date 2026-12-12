@@ -38,7 +38,6 @@ $initial.Dispose()
 $configPath = Join-Path $profile 'StarPie/config.json'
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 $config.AutoCheckUpdate = $false
-$config.Plugins.HasPromptedOfficialPluginsOnboarding = $true
 $config.Plugins.EnablePluginSystem = $true
 $config.Plugins.PortableMode = $false
 [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json -Depth 100), [Text.UTF8Encoding]::new($false))

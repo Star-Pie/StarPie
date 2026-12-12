@@ -402,7 +402,9 @@ internal static class Program
         {
             var item = new ActionItem { Type = "Plugin", PluginActionRef = new PluginActionRef {
                 PluginId = "starpie.builtin.system", ContributionId = "system" }, ExtensionData = new() { ["Parameter"] = alias } };
-            Check(LegacyQuickSearchBinding.Matches(item), $"Existing system contribution recognizes {alias}");
+            var migrated = item.Clone();
+            LegacyActionMigration.Upgrade(new AppConfig { CancelAction = migrated }, Path.Combine(AppContext.BaseDirectory, "absent-registry.json"));
+            Check(LegacyQuickSearchBinding.Matches(migrated), $"Existing system contribution recognizes {alias}");
             item.PluginActionRef.PluginId = "different.plugin";
             Check(!LegacyQuickSearchBinding.Matches(item), $"Unrelated plugin retains {alias}");
         }

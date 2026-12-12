@@ -3,7 +3,7 @@ using System;
 namespace WinPieGestures.Plugins;
 
 /// <summary>
-/// 官方核心插件下载通道选项快照（不可变模型）。
+/// 官方插件下载通道选项快照（不可变模型）。
 /// 在用户显式触发一键安装或重试时捕获，传导至目录获取、模块选择与包下载全链路。
 /// </summary>
 internal sealed class OfficialPluginDownloadOptions

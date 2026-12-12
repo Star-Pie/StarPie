@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([Parameter(Mandatory)][string]$LegacyStarPieCandidateDir)
 
 $ErrorActionPreference = 'Stop'
 
@@ -7,7 +7,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = (Resolve-Path (Join-Path $scriptDir "..\..")).Path
 
 Write-Host "=== Step 1: Build onboarding-download-tests ===" -ForegroundColor Cyan
-& dotnet build (Join-Path $scriptDir "onboarding-download-tests.csproj") -c Release --nologo
+& dotnet build (Join-Path $scriptDir "onboarding-download-tests.csproj") "-p:LegacyStarPieCandidateDir=$LegacyStarPieCandidateDir" -c Release --nologo
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Build onboarding-download-tests.csproj failed with exit code $LASTEXITCODE"
     exit $LASTEXITCODE
@@ -32,7 +32,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "`n=== Step 4: Run PluginSelfTest with SDK-only Fixture ===" -ForegroundColor Cyan
 $fixtureDll = Join-Path $scriptDir "Fixture\bin\Release\net8.0-windows\TestFixturePlugin.dll"
 $evidenceReport = Join-Path $scriptDir "Fixture\bin\Release\net8.0-windows\selftest-evidence.json"
-$starPieDll = Join-Path $repoRoot "WinPieGestures\bin\Release\net8.0-windows10.0.19041.0\StarPie.dll"
+$starPieDll = Join-Path $LegacyStarPieCandidateDir "StarPie.dll"
 
 if (Test-Path $evidenceReport) {
     Remove-Item $evidenceReport -Force

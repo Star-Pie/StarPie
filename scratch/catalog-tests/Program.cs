@@ -17,7 +17,12 @@ internal static class Program
     static OfficialPluginCatalogEntry Entry(params OfficialPluginModule[] releases) => new() { Id = "starpie.plugin.catalogfixture", Versions = releases.ToList() };
     static OfficialPluginCatalog Catalog(OfficialPluginCatalogEntry entry) => new() { SchemaVersion = 2, ReleaseTag = "test", Modules = new() { entry } };
     static void Reject(Action call) { try { call(); throw new Exception("catalog unexpectedly accepted"); } catch(InvalidDataException) { checks++; } }
-    static async Task Main()
+    static async Task<int> Main()
+    {
+        try { await Run(); return 0; }
+        catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+    static async Task Run()
     {
         Environment.SetEnvironmentVariable("LOCALAPPDATA",Path.Combine(Path.GetTempPath(),"StarPie-CatalogTests-"+Guid.NewGuid().ToString("N")));
         VerifyMajorHostUpgrade();
@@ -25,7 +30,13 @@ internal static class Program
         var high = new OfficialPluginEnvironment("1.8.0-beta.5","1.8","net8.0-windows10.0.19041.0");
         var old = Release("1.0.1","1.8.0-beta.1"); var latest = Release("1.1.0","1.8.0-beta.5","1.8");
         var entry = Entry(latest,old); var catalog = Catalog(entry);
+        var retired = Entry(Release("1.0.0", "1.0.0"));
+        retired.Id = "starpie.builtin.launch";
+        catalog.Modules.Add(retired);
         OfficialPluginClient.ValidateCatalog(catalog);
+        Check(catalog.Modules.Single() == entry, "mixed catalog preserves active modules and excludes retired ones");
+        var refused = await OfficialPluginClient.InstallAsync(retired.Versions.Single());
+        Check(!refused.Success && refused.Error == I18n.T("RetiredPlugin"), "retired package rejected before download");
         Check(OfficialPluginVersionSelector.Select(entry,low).Compatible == old,"first install on older host chooses historical compatible package");
         Check(OfficialPluginVersionSelector.Select(entry,high).Compatible == latest,"new host chooses latest compatible package");
         Check(OfficialPluginVersionSelector.Select(entry,low).Latest == latest,"retains unsupported latest metadata");
@@ -102,12 +113,23 @@ internal static class Program
         Check(manifests.Length > 0, "pinned official plugin sources are present for compatibility verification");
         foreach (string path in manifests)
         {
+            using var data = JsonDocument.Parse(File.ReadAllText(path));
+            if (LegacyActionMigration.IsRetired(data.RootElement.GetProperty("id").GetString()))
+            {
+                Check(!PluginManifestReader.TryLoad(path, out _, out _, out string reason, allowReservedIdPrefix: true) &&
+                    reason == I18n.T("RetiredPlugin"), "legacy source rejected before activation");
+                continue;
+            }
             Check(PluginManifestReader.TryLoad(path, out var manifest, out _, out string error, allowReservedIdPrefix: true),
                 "current host accepts pinned official manifest " + Path.GetFileName(Path.GetDirectoryName(path)) + ": " + error);
             string? originalMaximum = manifest.MaxHostVersion;
+            // 2.x 插件仅改上界会先触发倒置区间错误，无法验证宿主超过上限的实际分支。
+            string originalMinimum = manifest.MinHostVersion;
+            manifest.MinHostVersion = "1.0.0";
             manifest.MaxHostVersion = "1.99.0";
             Check(!PluginManifestReader.Validate(manifest, out var failure, out _, allowReservedIdPrefix: true) &&
                 failure == PluginScanFailure.HostVersionOutOfRange, "actual manifest gate rejects a 1.x upper bound: " + manifest.Id);
+            manifest.MinHostVersion = originalMinimum;
             manifest.MaxHostVersion = originalMaximum;
             Check(PluginManifestReader.Validate(manifest, out _, out _, allowReservedIdPrefix: true), "restored source manifest remains compatible: " + manifest.Id);
         }

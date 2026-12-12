@@ -457,6 +457,8 @@ internal static partial class OfficialPluginClient
         Func<PluginInstallConfirmation, Task<bool>>? processConfirmation = null)
     {
         if (module == null) return new OfficialPluginInstallResult { Error = "官方插件条目为空。" };
+        if (LegacyActionMigration.IsRetired(module.Id))
+            return new OfficialPluginInstallResult { PluginId = module.Id, Error = I18n.T("RetiredPlugin") };
         OfficialPluginCompatibility compatibility = OfficialPluginVersionSelector.Evaluate(module);
         if (!compatibility.IsCompatible)
             return new OfficialPluginInstallResult { PluginId = module.Id, Error = compatibility.Message };
@@ -878,5 +880,7 @@ internal static partial class OfficialPluginClient
                         throw new InvalidDataException($"插件 {entry.Id} 含有无效或重复的功能条目。");
             }
         }
+        // 网络、缓存、离线种子都先走完整校验，再从当前宿主可见的目录中排除旧包。
+        catalog.Modules.RemoveAll(entry => LegacyActionMigration.IsRetired(entry.Id));
     }
 }
