@@ -182,8 +182,7 @@ internal static class PluginSelfTest
                 EnableAfterInstall = false,
                 AcknowledgedCapabilities = manifest.Capabilities,
                 // 保留前缀（starpie.* 等）说明这是官方模块：必须按官方安装登记。
-                // 这不给自检开后门 —— OfficialPluginClient 走的就是这一套（Official = true +
-                // 回填 ClaimedTypes），加载路径也会按 Entry.Official 决定是否放行保留前缀。
+                // 加载路径按 Entry.Official 决定是否放行保留前缀。
                 // 少了它，自检会在 [3] 启用那一步撞「插件 ID 使用了保留前缀」而整段 FAIL，
                 // 于是官方模块这条路反而没人能验。
                 Official = PluginPaths.IsReservedPluginId(manifest.Id),
@@ -1733,29 +1732,22 @@ internal static class PluginSelfTest
             return $"类型下拉的插件项 Tag 应为 {PluginApi.ActionTypeName}，实际是「{typeItems[0].Tag}」。";
         }
 
-        // 子下拉只展示社区插件动作；被顶层 Type 认领的官方动作必须从这里排除，
-        // 否则同一个功能会同时拥有两种互不兼容的持久化形态。
-        HashSet<string> claimedFullIds = PluginActionClaimRegistry.Snapshot()
-            .Where(binding => string.Equals(binding.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
-            .Select(binding => binding.FullId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 官方和社区动作使用同一选择器；仅由贡献点的可见性决定是否显示。
         List<PluginActionRegistration> registered = PluginHost.GetRegisteredActions()
             .Where(action => string.Equals(action.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
             .ToList();
         List<PluginActionItem> options = PluginActionBinding.BuildPluginActionItems()
             .Where(option => string.Equals(option.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        List<PluginActionRegistration> expectedRegistered = actions
-            .Where(action => !claimedFullIds.Contains(action.FullId))
-            .ToList();
+        List<PluginActionRegistration> expectedRegistered = actions;
         List<PluginActionRegistration> expectedVisible = expectedRegistered
             .Where(action => action.ShowInActionPicker)
             .ToList();
 
-        line($"    子下拉候选：{options.Count} 项 / 应显示动作 {expectedVisible.Count} 项 / 认领隐藏 {claimedFullIds.Count} 项");
+        line($"    子下拉候选：{options.Count} 项 / 应显示动作 {expectedVisible.Count} 项");
         if (registered.Count != expectedRegistered.Count || options.Count != expectedVisible.Count)
         {
-            return "普通插件子下拉没有精确排除认领动作，界面会出现重复入口或漏掉社区动作。";
+            return "插件子下拉与已注册动作的可见性不一致。";
         }
         foreach (PluginActionRegistration expected in expectedVisible)
         {
@@ -1775,16 +1767,13 @@ internal static class PluginSelfTest
                 return I18n.TF("PluginsHiddenActionContractInvalid", hidden.FullId);
             }
         }
-        foreach (string claimedFullId in claimedFullIds)
+        foreach (var native in new[] { "Launch", "Command", "System", "Folder", "Ocr", "WebUrl", "ShellTool",
+            "Tile", "MoveMonitor", "SwitchWindow", "ToggleTopmost", "WindowOpacity" })
         {
-            if (!actions.Any(action => string.Equals(action.FullId, claimedFullId, StringComparison.OrdinalIgnoreCase)))
-            {
-                return $"类型认领指向的贡献点 {claimedFullId} 没有真实注册。";
-            }
-            if (options.Any(option => string.Equals(option.FullId, claimedFullId, StringComparison.OrdinalIgnoreCase)))
-            {
-                return $"认领动作 {claimedFullId} 仍出现在普通插件子下拉中。";
-            }
+            var stale = new ActionItem { Type = native, PluginActionRef = new PluginActionRef { PluginId = pluginId, ContributionId = "stale" } };
+            if (PluginActionRequest.TryCreate(stale, out _) ||
+                ActionTypeCatalog.BuildLocalizedActionTypes().Count(o => o.Tag == native) != 1)
+                return $"原生动作 {native} 被错误转交插件或在选择器中缺失、重复。";
         }
 
         var groupOfPlugin = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -1899,7 +1888,7 @@ internal static class PluginSelfTest
         }
         else
         {
-            line("    本插件的贡献点全部由顶层 Type 认领，普通插件写读往返与清理断言跳过。");
+            line("    本插件没有可供写读往返的动作。");
         }
 
         // ---- 3f 插件管理页卡片文案 ----

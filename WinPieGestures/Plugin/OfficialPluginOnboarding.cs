@@ -807,10 +807,9 @@ internal static class OfficialPluginOnboarding
                 }
             }
 
-            // 3. 安装或重试完成后，如果有成功项，刷新官方类型认领与可用性事件
+            // 3. 安装或重试完成后，如果有成功项，刷新可用性事件
             if (report.SucceededPluginIds.Count > 0)
             {
-                PluginActionClaimRegistry.Rebuild(PluginRegistryStore.SnapshotEntries());
                 PluginHost.NotifyPluginSetChanged();
             }
 

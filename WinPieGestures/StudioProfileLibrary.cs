@@ -106,6 +106,7 @@ internal static class StudioProfileLibrary
                 !keys.Add(name.GetString()!)) throw new InvalidDataException();
             result.Add(ReadEntry(entry));
         }
+        LegacyActionMigration.Upgrade(new AppConfig { Profiles = result });
         return result;
     }
 

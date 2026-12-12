@@ -50,7 +50,6 @@ internal static class PluginScanner
     private const string MetaCapabilities = "StarPiePluginCapabilities";
     private const string MetaLicense = "StarPiePluginLicense";
     private const string MetaHomepage = "StarPiePluginHomepage";
-    private const string MetaTypeClaims = PluginApi.TypeClaimsMetadataKey;
 
     // ------------------------------------------------------------------ 公开入口
 
@@ -157,8 +156,7 @@ internal static class PluginScanner
                 license: facts.MetadataLicense,
                 capabilities: SplitCapabilities(facts.MetadataCapabilities),
                 targetFramework: facts.TargetFrameworkRaw ?? PluginManifestReader.HostTargetFramework,
-                entryType: null,
-                typeClaims: facts.MetadataTypeClaims);
+                entryType: null);
 
             if (!PluginManifestReader.Validate(manifest, out PluginScanFailure mf2, out string me2, allowReservedIdPrefix))
             {
@@ -497,7 +495,6 @@ internal static class PluginScanner
                             case MetaCapabilities: facts.MetadataCapabilities = value; break;
                             case MetaLicense: facts.MetadataLicense = value; break;
                             case MetaHomepage: facts.MetadataHomepage = value; break;
-                            case MetaTypeClaims: facts.MetadataTypeClaims = value; break;
                         }
                     }
                     break;
@@ -990,16 +987,6 @@ internal static class PluginScanner
         public string? MetadataCapabilities;
         public string? MetadataLicense;
         public string? MetadataHomepage;
-
-        /// <summary>
-        /// 顶层动作类型的认领串（<c>"Command=command;Hotkey=hotkey"</c>）。
-        /// <para>
-        /// 这一段元数据是<b>整条认领链路的前提</b>：宿主必须在不加载程序集的前提下
-        /// 知道「<c>Type="Command"</c> 归谁」，才能决定启动时预加载哪个插件。
-        /// 读它靠的是既有的 PE 元数据解析，不触发任何托管代码执行。
-        /// </para>
-        /// </summary>
-        public string? MetadataTypeClaims;
 
         public readonly List<string> ContractTypes = new();
         public readonly List<string> EntryCandidates = new();

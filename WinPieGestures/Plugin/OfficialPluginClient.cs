@@ -56,7 +56,6 @@ internal sealed class OfficialPluginModule
     public string Runtime { get; set; } = PluginRuntimeTypes.Assembly;
     public string MinHostVersion { get; set; } = "";
     public string? MaxHostVersion { get; set; }
-    public List<string> TypeClaims { get; set; } = new();
     public List<string> Capabilities { get; set; } = new();
     public string Description { get; set; } = "";
     public string Author { get; set; } = "";

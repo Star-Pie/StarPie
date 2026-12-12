@@ -6,6 +6,9 @@ namespace WinPieGestures;
 
 public class AppConfig
 {
+	/// <summary>仅首次读取旧配置时应用原官方模块的停用偏好。</summary>
+	public bool NativeActionsMigrated { get; set; }
+
 	public List<ActionPanelScheme> ActionPanels { get; set; } = new();
 
 	public string Language { get; set; } = "Auto";

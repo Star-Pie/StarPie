@@ -311,6 +311,7 @@ public static class ActionExecutor
 	}
 
 	#region 测试切缝 (Test Seams)
+	internal static Action<ActionEnvelope>? EnvelopeExecutionOverride { get; set; }
 	internal static Action<ActionItem, ActionExecutionContext?>? ActionExecutionOverride { get; set; }
 	internal static Action? ReleaseStuckModifiersOverride { get; set; }
 	internal static Action<HotkeyDetails>? InputPanelHotkeyExecutionOverride { get; set; }
@@ -322,6 +323,7 @@ public static class ActionExecutor
 	internal static void ResetTestSeams()
 	{
 		ActionExecutionOverride = null;
+		EnvelopeExecutionOverride = null;
 		ReleaseStuckModifiersOverride = null;
 		InputPanelHotkeyExecutionOverride = null;
 		KeyboardInputSenderOverride = null;
@@ -462,14 +464,17 @@ public static class ActionExecutor
 
 		try
 		{
-			using var monitorScope = LaunchMonitorPlacement.BeginInvocation(envelope.LaunchMonitor);
-			if (ActionExecutionOverride != null)
+			if (EnvelopeExecutionOverride != null)
+			{
+				EnvelopeExecutionOverride(envelope);
+			}
+			else if (ActionExecutionOverride != null)
 			{
 				ActionExecutionOverride(action, envelope.Context);
 			}
 			else
 			{
-				ExecuteCore(action, envelope.Context);
+				ExecuteCore(action, envelope.Context, envelope.LaunchMonitor);
 			}
 			return true;
 		}
@@ -489,11 +494,10 @@ public static class ActionExecutor
 
 	public static void Execute(ActionItem action)
 	{
-		using var monitorScope = LaunchMonitorPlacement.BeginInvocation(LaunchMonitorPlacement.Capture(action, null));
-		ExecuteCore(action, null);
+		ExecuteCore(action, null, LaunchMonitorPlacement.Capture(action, null));
 	}
 
-	private static void ExecuteCore(ActionItem action, ActionExecutionContext? context)
+	private static void ExecuteCore(ActionItem action, ActionExecutionContext? context, string? monitor)
 	{
 		if (action == null || action.IsWheelPortal)
 		{
@@ -502,64 +506,35 @@ public static class ActionExecutor
 		try
 		{
 			if (action.Type == "ActionPanel") { ActionPanelManager.RequestShow(action.Parameter, context?.TargetHwnd, context?.TargetProcessId ?? 0, context == null ? null : context.IsCurrent); return; }
-			if (context?.PluginTargetContext != null && !context.IsCurrent()) return;
-			if (context?.PluginTargetContext != null)
-			{
-				AppLogger.LogInfo($"Executing input panel action: Type='{action.Type}'");
-				// Builtin contributions invoke legacy helpers without the panel context.
-				// Keep this bounded input surface ahead of that routing boundary.
-				switch (action.Type)
-				{
-					case "Hotkey": ExecuteHotkey(action.Parameter, privateInput: true); break;
-					case "Text":
-					case "String": SendTextInput(action.Parameter); break;
-					case "Plugin": ExecutePluginActionItem(action, context); break;
-				}
-				return;
-			}
-			else
-				AppLogger.LogInfo($"Executing Action: Name='{action.Name}', Type='{action.Type}', Param='{action.Parameter}', Args='{action.Arguments}', Term='{action.CommandTerminal}'");
+			bool privateInput = context?.PluginTargetContext != null;
+			if (privateInput && !context!.IsCurrent()) return;
+			AppLogger.LogInfo($"Executing action: Type='{action.Type}'");
 			if (Plugins.LegacyQuickSearchBinding.Matches(action))
 			{
-				ExecuteLegacyQuickSearch();
+				ExecuteLegacyQuickSearch(context);
 				return;
 			}
-			if (Plugins.BuiltinActionCatalog.TryGet(action.Type, out Plugins.BuiltinActionRegistration builtin))
+			switch (action.Type?.Trim())
 			{
-				ExecuteBuiltinActionItem(action, builtin);
+				case "Hotkey":
+					var hotkey = action.ExtensionData?.TryGetValue(nameof(action.Parameter), out var saved) == true ? saved : action.Parameter;
+					if (!string.IsNullOrWhiteSpace(hotkey)) ExecuteHotkey(hotkey, privateInput);
+					return;
+				case "Text":
+				case "String": SendTextInput(action.Parameter); return;
+				case "Plugin": ExecutePluginActionItem(action, privateInput ? context : null); return;
+				case "None": return;
+			}
+			if (!NativeAction.TryPrepare(action, out var native))
+			{
+				if (privateInput) throw new InvalidOperationException("Invalid action parameters");
+				Plugins.PluginHost.NotifyUser(I18n.T("NativeActionFailed"), I18n.T("NativeActionInvalid"));
 				return;
 			}
-
-			if (Plugins.PluginHost.TryResolveClaimedType(action.Type, out Plugins.PluginTypeClaimBinding claim))
+			if (!native.Execute(monitor, privateInput))
 			{
-				ExecuteClaimedActionItem(action, claim);
-				return;
-			}
-			switch (action.Type.Trim())
-			{
-			case "Hotkey":
-				ExecuteHotkey(action.Parameter, context?.PluginTargetContext != null);
-				break;
-			case "Text":
-			case "String":
-				SendTextInput(action.Parameter);
-				break;
-			case "Plugin":
-				// 普通社区插件动作统一走 PluginHost，避免静默失效。
-				ExecutePluginActionItem(action, context?.PluginTargetContext != null ? context : null);
-				break;
-			default:
-				if (Plugins.PluginHost.IsOfficialClaimedType(action.Type))
-				{
-					Plugins.PluginHost.NotifyUser(
-						"动作不可用",
-						"该动作由官方插件提供，但对应插件当前未安装、未启用或不可用。请在插件管理页安装或启用它。");
-				}
-				else
-				{
-					AppLogger.LogWarn($"Unknown action type '{action.Type}' was ignored.");
-				}
-				break;
+				if (privateInput) throw new InvalidOperationException("Action failed");
+				Plugins.PluginHost.NotifyUser(I18n.T("NativeActionFailed"), I18n.T("NativeActionNotStarted"));
 			}
 		}
 		catch (Exception ex)
@@ -570,57 +545,15 @@ public static class ActionExecutor
 				AppLogger.LogError($"Input panel action failed ({ex.GetType().Name}).");
 				throw;
 			}
-			AppLogger.LogError($"Failed to execute action '{action.Name}' (Type: {action.Type}, Param: {action.Parameter})", ex);
-			MessageBox.Show("Failed to execute action '" + action.Name + "': " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Hand);
+			AppLogger.LogError($"Action failed ({action.Type})", ex);
+			Plugins.PluginHost.NotifyUser(I18n.T("NativeActionFailed"), I18n.T("NativeActionNotStarted"));
 		}
 	}
 
-	/// <summary>
-	/// 插件动作的执行包装。
-	/// <para>
-	/// 刻意做成独立方法而不是直接写在 <c>switch</c> 里，有两个原因：
-	/// ① 让「主程序唯一的插件接缝」在代码里一眼可见、可搜索；
-	/// ② 所有失败都走 <see cref="AppLogger"/> + 托盘气泡，而<b>不是</b> MessageBox ——
-	///    插件是社区代码，它的失败必须可诊断、可忽略，绝不能打断用户。
-	/// </para>
-	/// </summary>
-	internal static void ExecuteBuiltinActionItem(ActionItem action, Plugins.BuiltinActionRegistration registration)
-	{
-		var parameters = registration.ProjectParameters(action);
-		string? invalid = registration.Contribution.Validate(parameters);
-		if (!string.IsNullOrWhiteSpace(invalid))
-		{
-			Plugins.PluginHost.NotifyUser(registration.Contribution.Descriptor.DisplayName, invalid);
-			return;
-		}
-
-		var input = new StarPie.Plugin.PluginActionInput
-		{
-			ContributionId = registration.FullId,
-			Parameters = parameters,
-			Context = new StarPie.Plugin.ActionContext(),
-		};
-		StarPie.Plugin.ActionResult result = registration.Contribution.ExecuteAsync(input, CancellationToken.None)
-			.GetAwaiter().GetResult();
-		if (!result.Success)
-		{
-			throw new InvalidOperationException(result.Message ?? $"内建动作 {registration.FullId} 执行失败。");
-		}
-	}
-
-	private static void ExecuteClaimedActionItem(ActionItem action, Plugins.PluginTypeClaimBinding claim)
-	{
-		Plugins.PluginExecuteOutcome outcome = Plugins.PluginHost.ExecuteClaimedAction(action, claim);
-		if (!outcome.Success)
-		{
-			AppLogger.LogWarn($"Claimed action failed: {claim.FullId}, Reason='{outcome.Message}'");
-			Plugins.PluginHost.NotifyUser("内置动作执行失败", outcome.Message);
-		}
-	}
-	private static void ExecuteLegacyQuickSearch()
+	private static void ExecuteLegacyQuickSearch(ActionExecutionContext? context)
 	{
 		var action = Plugins.LegacyQuickSearchBinding.Project(ConfigManager.CurrentConfig);
-		var outcome = Plugins.PluginHost.ExecutePluginAction(action);
+		var outcome = Plugins.PluginHost.ExecutePluginAction(action, context?.PluginTargetContext != null ? context : null);
 		if (!outcome.Success && !outcome.QueuedToBackground)
 		{
 			AppLogger.LogWarn($"Quick Search unavailable: {outcome.Message}");
@@ -2960,7 +2893,7 @@ public static class ActionExecutor
 
 		if (Plugins.LegacyQuickSearchBinding.IsSearchPreset(text))
 		{
-			ExecuteLegacyQuickSearch();
+			ExecuteLegacyQuickSearch(null);
 			return true;
 		}
 

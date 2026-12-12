@@ -33,14 +33,18 @@ internal static class Program
             var launch = JsonSerializer.Deserialize<ActionItem>("{\"Type\":\"Launch\"}")!;
             Check(!launch.LaunchOnCursorMonitor, "legacy action preserves launch policy");
             var source = new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="launch"}, LaunchOnCursorMonitor=true };
-            Check(LaunchMonitorPlacement.IsSupportedAction(launch) && LaunchMonitorPlacement.IsSupportedAction(source),
-                "legacy launch claim and official explicit reference");
+            Check(LaunchMonitorPlacement.IsSupportedAction(launch) && !LaunchMonitorPlacement.IsSupportedAction(source),
+                "only native Launch receives a monitor before migration");
             Check(!LaunchMonitorPlacement.IsSupportedAction(new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="different"} }) &&
                   !LaunchMonitorPlacement.IsSupportedAction(new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId="other", ContributionId="launch"} }),
                 "unrelated contributions do not opt in");
             var parent = new ActionItem {Type="Submenu", SubActions={source}};
             var cloned = JsonSerializer.Deserialize<ActionItem>(JsonSerializer.Serialize(parent.Clone()))!.SubActions.Single();
             Check(cloned.LaunchOnCursorMonitor && cloned.PluginActionRef!.FullId==source.PluginActionRef!.FullId, "nested action copy and JSON round-trip");
+            var config = new AppConfig { CancelAction = cloned };
+            LegacyActionMigration.Upgrade(config, Path.Combine(fixture.FullName, "registry.json"));
+            Check(cloned.Type == "Launch" && cloned.PluginActionRef == null && LaunchMonitorPlacement.IsSupportedAction(cloned),
+                "legacy launch reference migrates before location capture");
             source.LaunchOnCursorMonitor=false;
             Check(JsonSerializer.Serialize(source).Contains("\"LaunchOnCursorMonitor\":false"), "disabled preference can be explicitly saved");
 
@@ -62,23 +66,19 @@ internal static class Program
             var observed=new List<string?>();
             try
             {
-                ActionExecutor.ActionExecutionOverride=(_,_) =>
+                ActionExecutor.EnvelopeExecutionOverride = envelope =>
                 {
-                    observed.Add(Task.Run(() =>
-                    {
-                        Check(LaunchMonitorPlacement.TakeForPlugin("other")==null,"unrelated plugin cannot consume location");
-                        string? result=LaunchMonitorPlacement.TakeForPlugin(PluginId);
-                        Check(LaunchMonitorPlacement.TakeForPlugin(PluginId)==null,"one launch consumes location once");
-                        return result;
-                    }).GetAwaiter().GetResult());
+                    Check(envelope.Action.Type == "Launch" && envelope.Action.PluginActionRef == null, "monitor belongs to native launch");
+                    observed.Add(envelope.LaunchMonitor);
                 };
                 Check(ActionExecutor.ProcessActionEnvelope(second) && ActionExecutor.ProcessActionEnvelope(first) && observed.SequenceEqual(new[]{"Right","Left"}),
                     "consume in reverse order without rebinding cursor or crossing invocation Tasks");
                 var invalid = new ActionEnvelope(first.Action, new ActionExecutionContext(0,0,"",() => false), "Left");
                 Check(!ActionExecutor.ProcessActionEnvelope(invalid) && observed.Count==2, "invalid gesture target prevents dispatch");
-                Check(LaunchMonitorPlacement.TakeForPlugin(PluginId)==null,"queue clears monitor context");
+                Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(unrelated)) && observed[^1] == null,
+                    "later unrelated action has no ambient monitor state");
             }
-            finally { ActionExecutor.ActionExecutionOverride=null; }
+            finally { ActionExecutor.EnvelopeExecutionOverride=null; }
 
             const string path=@"C:\Tools\Cad.exe";
             var started=DateTime.UtcNow;

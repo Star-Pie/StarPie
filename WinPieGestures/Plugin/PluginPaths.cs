@@ -75,6 +75,16 @@ internal static class PluginPaths
     /// <summary>宿主运维数据：启用状态 / 版本 / 哈希 / 能力确认。</summary>
     public static string RegistryFile => Path.Combine(Root, "registry.json");
 
+    internal static string RegistryForMigration(bool portableRequested)
+    {
+        if (_rootsPinned || _rootOverride != null) return RegistryFile;
+        bool portable = !ApplicationDataPaths.IsPortable && (portableRequested || PortableFlagPresent);
+        string root = portable ? PortableRoot : DefaultRoot;
+        if (!ApplicationDataPaths.IsPortable && !Directory.Exists(root))
+            root = Path.Combine(portable ? AppContext.BaseDirectory : ApplicationDataPaths.Root, LegacyHostDirectoryName);
+        return Path.Combine(root, "registry.json");
+    }
+
     /// <summary>宿主运维数据：失败计数 / 安全模式标记。</summary>
     public static string HealthFile => Path.Combine(Root, "health.json");
 

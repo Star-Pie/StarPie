@@ -9,9 +9,6 @@ internal static class PluginImpactAnalyzer
     {
         if (config == null || string.IsNullOrWhiteSpace(pluginId)) return 0;
 
-        var claimedTypes = new HashSet<string>(
-            PluginHost.ClaimedTypeNamesOf(pluginId),
-            StringComparer.OrdinalIgnoreCase);
         int count = 0;
 
         void CountOne(ActionItem? action)
@@ -21,10 +18,6 @@ internal static class PluginImpactAnalyzer
             {
                 if (string.Equals(action.PluginActionRef?.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
                     count++;
-            }
-            else if (!string.IsNullOrWhiteSpace(action.Type) && claimedTypes.Contains(action.Type))
-            {
-                count++;
             }
 
             if (action.SubActions == null) return;
@@ -51,6 +44,9 @@ internal static class PluginImpactAnalyzer
         if (config.GestureMappings != null)
             foreach (GestureMapping mapping in config.GestureMappings) CountOne(mapping.Action);
 
+        CountOne(config.CancelAction);
+        foreach (var panel in config.ActionPanels ?? [])
+            foreach (var key in panel.Keys ?? []) CountOne(key);
         return count;
     }
 }

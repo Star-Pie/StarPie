@@ -193,6 +193,7 @@ public static class ConfigManager
 	public static void EnsureConfigHealth(AppConfig currentConfig)
 	{
 		if (currentConfig == null) return;
+		LegacyActionMigration.Upgrade(currentConfig);
 		if (string.IsNullOrWhiteSpace(currentConfig.ActiveConfigProfileName))
 		{
 			currentConfig.ActiveConfigProfileName = "默认配置";
@@ -588,6 +589,7 @@ public static class ConfigManager
 	{
 		AppConfig obj = new AppConfig
 		{
+			NativeActionsMigrated = true,
 			DragThreshold = 25.0,
 			Plugins = new PluginsPreference { PreloadOnStartup = true }
 		};

@@ -11,32 +11,8 @@ namespace WinPieGestures;
 
 internal static class LaunchMonitorPlacement
 {
-    private const string LaunchPlugin = "starpie.builtin.launch";
-    private static readonly AsyncLocal<Invocation?> Current = new();
-
-    // The official plugin calls the existing launch service from its invocation Task.
-    // Keep the device host-owned, scoped to this action, and consumable only once.
-    private sealed class Invocation(string? device, Invocation? previous) : IDisposable
-    {
-        private string? _device = device;
-        internal string? Take() => Interlocked.Exchange(ref _device, null);
-        public void Dispose() { Take(); Current.Value = previous; }
-    }
-
-    internal static IDisposable? BeginInvocation(string? device)
-    {
-        var previous = Current.Value;
-        if (device == null && previous == null) return null;
-        return Current.Value = new Invocation(device, previous);
-    }
-
-    internal static string? TakeForPlugin(string pluginId) =>
-        string.Equals(pluginId, LaunchPlugin, StringComparison.OrdinalIgnoreCase) ? Current.Value?.Take() : null;
-
     internal static bool IsSupportedAction(ActionItem? action) =>
-        string.Equals(action?.Type, "Launch", StringComparison.OrdinalIgnoreCase) ||
-        (string.Equals(action?.Type, "Plugin", StringComparison.OrdinalIgnoreCase) &&
-         string.Equals(action?.PluginActionRef?.FullId, LaunchPlugin + ".launch", StringComparison.OrdinalIgnoreCase));
+        string.Equals(action?.Type, "Launch", StringComparison.OrdinalIgnoreCase);
 
     internal static string? Capture(ActionItem? action, PhysicalPoint? eventPoint, Func<PhysicalPoint?, string?>? lookupMonitor = null)
     {

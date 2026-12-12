@@ -27,9 +27,6 @@ internal static class ParityProbe
         window.Close();
         values[0] = new ActionItem { Type = "ShellTool", Parameter = "copy_path" };
         window = (Window)constructor.Invoke(values);
-        var schema = new PluginActionRegistration { PluginId = "fixture.shell", Parameters = new ParameterField[]
-        { new() { Key = HostActionFields.Parameter, Type = ParameterFieldType.Text, Label = "Function ID" } } };
-        typeof(ActionPanelActionEditor).GetMethod("BuildClaimedFields", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [schema]);
         bool picker = Descendants(window.Content).OfType<Button>().Any(button => button.Name == "PanelPickShellTool");
         window.Close(); Application.Current.Shutdown();
         found &= picker;

@@ -560,7 +560,7 @@ public partial class GestureController
             return true;
         }
         if (_portalDepth < 2 || (!released && hit.InlineNavigation) ||
-            (PluginInteractionSession.IsExecutableAction(hit.Action) && PluginHost.IsMenuActionAvailable(hit.Action!))) return false;
+            (PluginInteractionSession.IsExecutableAction(hit.Action) && hit.Action!.IsMenuActionAvailable)) return false;
         BackFromPortal(hit.Sector == -1 ? PortalBackInput.Center : PortalBackInput.Miss, released);
         return true;
     }
@@ -600,7 +600,7 @@ public partial class GestureController
         }
         if (_portalDepth < 2) return false;
         if (!escaped && sector >= 0 && action != null &&
-            PluginInteractionSession.IsExecutableAction(action) && PluginHost.IsMenuActionAvailable(action))
+            PluginInteractionSession.IsExecutableAction(action) && action.IsMenuActionAvailable)
             return false;
 
         BackFromPortal(!escaped && sector == -1 ? PortalBackInput.Center : PortalBackInput.Miss, released: true);

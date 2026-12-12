@@ -114,18 +114,9 @@ public sealed class PluginManifest
     /// <summary>能力声明。见 <see cref="PluginCapability"/>。</summary>
     public List<string> Capabilities { get; set; } = new();
 
-    /// <summary>
-    /// 本插件认领的顶层动作类型。只有随包分发的插件可以使用，社区插件请留空。
-    /// <para>
-    /// 认领之后，用户在配置里写的 <c>Type="Command"</c> 就由本插件负责执行 ——
-    /// 宿主通过 <see cref="PluginApi.TypeClaimsMetadataKey"/> 读静态元数据建立这张表，
-    /// <b>不需要加载程序集</b>。
-    /// </para>
-    /// <para>
-    /// 停用插件会让这些类型整体失效（宿主会明确提示，而不是静默无操作）。
-    /// 不要认领 <c>"Plugin"</c> —— 那是社区插件动作的保留类型名。
-    /// </para>
-    /// </summary>
+    /// <summary>仅保留旧 API 签名；宿主不读取或写入此字段。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    [Obsolete("Action type claims are no longer supported and are ignored by the host.")]
     public List<PluginTypeClaim> ClaimedTypes { get; set; } = new();
 
     /// <summary>贡献点预声明（用于安装确认页展示与运行时交叉校验）。</summary>
@@ -308,10 +299,8 @@ public sealed class PluginDependency
     public string VersionRange { get; set; } = "*";
 }
 
-/// <summary>
-/// 一条顶层动作类型认领：<see cref="TypeName"/> 这个类型名由本插件的
-/// <see cref="ContributionId"/> 这个贡献点负责。
-/// </summary>
+/// <summary>仅供已编译的旧插件使用，不再影响动作派发。</summary>
+[Obsolete("Action type claims are no longer supported and are ignored by the host.")]
 public sealed class PluginTypeClaim
 {
     /// <summary>用户配置里 <c>ActionItem.Type</c> 的取值，如 <c>Command</c>。区分大小写无关。</summary>
