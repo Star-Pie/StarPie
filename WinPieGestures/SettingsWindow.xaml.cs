@@ -6232,7 +6232,6 @@ public partial class SettingsWindow : Window
 
 			ActionItem displayItem = (isInherited && effectiveInheritedAction != null) ? effectiveInheritedAction : item;
 
-			UpdateFocusActionUnavailableHint(displayItem);
 
 			if (isFixed)
 			{
@@ -7473,22 +7472,6 @@ public partial class SettingsWindow : Window
 		RefreshPluginManagerUi();
 	}
 
-	private void UpdateFocusActionUnavailableHint(ActionItem displayItem)
-	{
-		if (FocusActionUnavailableText == null || FocusActionUnavailableBanner == null) return;
-
-		if (!string.IsNullOrWhiteSpace(displayItem.Type) &&
-			!string.Equals(displayItem.Type, PluginActionBinding.TypeName, StringComparison.Ordinal) &&
-			PluginHost.IsOfficialClaimedType(displayItem.Type) &&
-			!PluginHost.IsClaimedTypeAvailable(displayItem.Type, out string reason))
-		{
-			FocusActionUnavailableText.Text = "⚠️ " + reason;
-			FocusActionUnavailableBanner.Visibility = Visibility.Visible;
-			return;
-		}
-
-		FocusActionUnavailableBanner.Visibility = Visibility.Collapsed;
-	}
 	// ==================== 🧩 插件与扩展 ====================
 
 	/// <summary>

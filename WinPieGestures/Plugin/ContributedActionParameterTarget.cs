@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace WinPieGestures.Plugins;
 
-/// <summary>官方认领动作的附加参数：读取投影后的旧字段，写入仍只落 ExtensionData。</summary>
+/// <summary>原生动作的附加参数：读取投影后的旧字段，写入仍只落 ExtensionData。</summary>
 internal sealed class ContributedActionParameterTarget : IPluginParameterTarget
 {
     private readonly ActionItem _item;

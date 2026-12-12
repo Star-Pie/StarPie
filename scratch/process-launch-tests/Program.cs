@@ -577,12 +577,7 @@ internal static class Program
 
     private static void RunColdEditorIntegration()
     {
-        string repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        string official = Environment.GetEnvironmentVariable("STARPIE_OFFICIAL_PLUGIN_REPO") ??
-            Path.GetFullPath(Path.Combine(repo, "..", "StarPie-Official-Plugins"));
         string[] types = { "Launch", "Command", "ShellTool" };
-        if (types.Any(type => !File.Exists(Path.Combine(official, "src", "StarPie.Plugin." + type, "bin", "Release", "net8.0-windows", "StarPie.Plugin." + type + ".dll"))))
-        { Console.WriteLine("SKIP: cold editor integration requires a Release build of the three official plugins."); return; }
         string root = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA")!, "cold-editor");
         string scan = Path.Combine(root, "candidates");
         Directory.CreateDirectory(root); Directory.CreateDirectory(scan);
@@ -591,25 +586,7 @@ internal static class Program
         foreach (string type in types)
         {
             string id = "starpie.builtin." + type.ToLowerInvariant();
-            string directory = Path.Combine(root, id);
-            Directory.CreateDirectory(directory);
-            string source = Path.Combine(official, "src", "StarPie.Plugin." + type);
-            string fileName = "StarPie.Plugin." + type + ".dll";
-            File.Copy(Path.Combine(source, "bin", "Release", "net8.0-windows", fileName), Path.Combine(directory, fileName));
-            var productionManifest = JsonSerializer.Deserialize<PluginManifest>(
-                File.ReadAllText(Path.Combine(source, "plugin.json")),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
-            Check(PluginManifestReader.Validate(productionManifest, out _, out _, true),
-                "beta.5 accepts production minimum and SDK requirements " + type);
-            // 使用原始生产清单的隔离副本，不放宽最低宿主版本或 SDK 门禁。
-            File.WriteAllText(Path.Combine(directory, "plugin.json"), JsonSerializer.Serialize(productionManifest));
-            registry.Entries.Add(new PluginRegistryEntry
-            {
-                Id = id, Name = type, Version = "1.1.0", InstallPath = id, Enabled = true, Preload = false, Official = true,
-                CapabilitiesAck = new List<string> { "Process" },
-                ClaimedTypes = new List<string> { type + "=" + (type == "ShellTool" ? "shellTool" : type.ToLowerInvariant()) },
-                EntrySha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(directory, fileName)))).ToLowerInvariant(),
-            });
+            registry.Entries.Add(new PluginRegistryEntry { Id = id, InstallPath = id, Official = true, Enabled = true, Preload = false });
         }
         File.WriteAllText(PluginPaths.RegistryFile, JsonSerializer.Serialize(registry));
         PluginHost.HeadlessMode = true;
@@ -620,20 +597,20 @@ internal static class Program
             string fullId = id + "." + (type == "ShellTool" ? "shellTool" : type.ToLowerInvariant());
             Check(!PluginHost.TryGetAction(fullId, out _), "cold startup does not preload " + type);
             var action = new ActionItem { Type = type, Parameter = "test", RunAsStandardUser = type == "Launch" };
-            PluginHost.ValidateActionParameters(action);
+            Check(NativeAction.TryPrepare(action, out _), "native parameters validate without plugins " + type);
             Check(!PluginHost.TryGetAction(fullId, out _), "validation does not load " + type);
             var editor = new ContributedActionParameterPanel();
             editor.SetAction(action);
             Check(editor.HasFields && FindCombo(editor)!.Items.Count == 3, "cold action editor loads three-state declaration " + type);
-            Check(PluginHost.TryGetAction(fullId, out _), "editing activates only selected action " + type);
+            Check(!PluginHost.TryGetAction(fullId, out _) && PluginHost.InstalledCount == 0, "editing does not load retired modules " + type);
             var saved = PluginRegistryStore.FindEntry(id)!;
             Check(saved.Enabled && !saved.Preload, "editing preserves enable/preload preferences " + type);
-            if (type == "Launch") Check(FindCombo(editor)!.SelectedIndex == 2, "actual plugin schema displays legacy standard-user selection");
+            if (type == "Launch") Check(FindCombo(editor)!.SelectedIndex == 2, "native schema displays legacy standard-user selection");
             FindCombo(editor)!.SelectedIndex = 1;
             Check(action.ExtensionData!["launchMode"] == "Administrator", "actual UI writes only plugin extension value " + type);
             editor.SetAction(null);
         }
-        Check(!PluginHost.TryGetClaimedEditorRegistration("UnknownType", out _), "unknown editor type does not load a plugin");
+        Check(NativeActionFields.Extra("UnknownType").Count == 0, "unknown editor type does not load a plugin");
         PluginHost.ShutdownAll();
     }
 

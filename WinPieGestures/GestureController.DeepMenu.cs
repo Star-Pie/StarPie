@@ -374,7 +374,7 @@ public partial class GestureController
     }
 
     private static bool IsDeepMenuLeafAvailable(ActionItem? action) =>
-        action != null && IsExecutablePinnedAction(action) && Plugins.PluginHost.IsMenuActionAvailable(action);
+        action != null && IsExecutablePinnedAction(action) && action.IsMenuActionAvailable;
 
     private static StarPie.Plugin.InteractionTarget ReleaseInteractionTarget(DeepRelease selection, int sector, int sub, bool escaped)
     {

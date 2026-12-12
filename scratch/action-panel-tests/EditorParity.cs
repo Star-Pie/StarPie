@@ -12,17 +12,10 @@ internal static partial class Program
 {
     private static void EditorParity(string sandbox)
     {
-        var schema = new PluginActionRegistration { PluginId = "fixture.launch", Parameters = new ParameterField[]
-        {
-            new() { Key = HostActionFields.Parameter, Type = ParameterFieldType.File, Label = "Program path", Required = true },
-            new() { Key = HostActionFields.Arguments, Type = ParameterFieldType.Text, Label = "Arguments" },
-            new() { Key = "mode", Type = ParameterFieldType.Enum, Label = "Mode", Options = new[] { new ParameterOption { Value = "follow", Label = "Follow host" } } }
-        } };
         void Populate(ActionPanelActionEditor editor)
         {
-            // Supply only a fixture schema; no plugin is installed or activated by this test.
+            // Native fields are built by the constructor without loading a plugin.
             ((TextBlock)typeof(ActionPanelActionEditor).GetField("_status", Fields)!.GetValue(editor)!).Text = "";
-            typeof(ActionPanelActionEditor).GetMethod("BuildClaimedFields", Fields)!.Invoke(editor, [schema]);
         }
         ActionItem Item(ActionPanelActionEditor editor) => (ActionItem)typeof(ActionPanelActionEditor).GetField("_item", Fields)!.GetValue(editor)!;
         var original = new ActionItem { Type = "Launch", Name = "Custom caption", Parameter = "legacy.exe", Arguments = "--keep", IconKey = "user.icon",

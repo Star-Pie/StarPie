@@ -205,8 +205,7 @@ internal sealed class PluginHostActionInvoker : IHostActionInvoker
     public bool Launch(string path, string arguments = "", bool runAsStandardUser = false)
     {
         if (string.IsNullOrWhiteSpace(path)) return false;
-        return Guard(nameof(Launch), () => ActionExecutor.ExecuteLaunch(path, arguments ?? "", runAsStandardUser,
-            targetMonitor: LaunchMonitorPlacement.TakeForPlugin(_pluginId)));
+        return Guard(nameof(Launch), () => ActionExecutor.ExecuteLaunch(path, arguments ?? "", runAsStandardUser));
     }
 
     public bool LaunchWithMode(string path, ProcessLaunchMode mode, string arguments = "")
@@ -214,8 +213,7 @@ internal sealed class PluginHostActionInvoker : IHostActionInvoker
         if ((_capabilities & PluginCapability.Process) != PluginCapability.Process)
             throw new PluginCapabilityDeniedException(PluginCapability.Process, nameof(LaunchWithMode), _pluginId);
         if (string.IsNullOrWhiteSpace(path)) return false;
-        return Guard(nameof(LaunchWithMode), () => ActionExecutor.ExecuteLaunchWithMode(path, arguments ?? "", mode,
-            targetMonitor: LaunchMonitorPlacement.TakeForPlugin(_pluginId)));
+        return Guard(nameof(LaunchWithMode), () => ActionExecutor.ExecuteLaunchWithMode(path, arguments ?? "", mode));
     }
 
     public bool OpenFolder(string folderPath)

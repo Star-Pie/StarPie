@@ -43,30 +43,11 @@ internal sealed class PluginActionRequest
     public string ActionName { get; }
     public IReadOnlyDictionary<string, string> Parameters { get; }
 
-    public static PluginActionRequest CreateClaimed(ActionItem action, PluginTypeClaimBinding binding)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-        ArgumentNullException.ThrowIfNull(binding);
-
-        Dictionary<string, string> parameters = ActionParameterProjection.Project(action);
-        if (string.Equals(binding.TypeName, "TileRestore", StringComparison.OrdinalIgnoreCase) &&
-            (!parameters.TryGetValue(StarPie.Plugin.HostActionFields.Parameter, out string? value) ||
-             string.IsNullOrWhiteSpace(value)))
-        {
-            // 旧 Type="TileRestore" 没有参数；Tile 插件以宿主 RestoreToken 语义执行。
-            parameters[StarPie.Plugin.HostActionFields.Parameter] = "Restore";
-        }
-
-        return new PluginActionRequest(
-            binding.PluginId,
-            binding.ContributionId,
-            string.IsNullOrWhiteSpace(action.Name) ? binding.TypeName : action.Name,
-            new ReadOnlyDictionary<string, string>(parameters));
-    }
     public static bool TryCreate(ActionItem? action, out PluginActionRequest? request)
     {
         request = null;
-        PluginActionRef? reference = action?.PluginActionRef;
+        if (action?.Type != PluginApi.ActionTypeName) return false;
+        PluginActionRef? reference = action.PluginActionRef;
         if (reference == null || !reference.IsValid) return false;
 
         var parameters = action!.ExtensionData != null
@@ -166,9 +147,6 @@ internal sealed class ActionExecutionPathModule : PluginPathModule
 
         return ExecuteRequest(request!, target);
     }
-
-    public PluginExecuteOutcome ExecuteClaimed(ActionItem action, PluginTypeClaimBinding binding) =>
-        ExecuteRequest(PluginActionRequest.CreateClaimed(action, binding));
 
     private PluginExecuteOutcome ExecuteRequest(PluginActionRequest request, ActionExecutionContext? target = null)
     {

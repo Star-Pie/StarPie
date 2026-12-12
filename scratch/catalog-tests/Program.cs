@@ -12,9 +12,9 @@ internal static class Program
     {
         Name = "Launch " + version, Version = version, ApiVersion = api, TargetFramework = framework, MinHostVersion = minimum,
         AssetName = "Launch-" + version + ".spkg", ReleaseTag = "test", PackageUrl = "https://github.com/Star-Pie/StarPie-Official-Plugins/releases/download/test/Launch-" + version + ".spkg",
-        Size = 100, Sha256 = new string('a',64), Capabilities = new() { "Process" }, TypeClaims = new() { "Launch=launch" },
+        Size = 100, Sha256 = new string('a',64), Capabilities = new() { "Process" },
     };
-    static OfficialPluginCatalogEntry Entry(params OfficialPluginModule[] releases) => new() { Id = "starpie.builtin.launch", Versions = releases.ToList() };
+    static OfficialPluginCatalogEntry Entry(params OfficialPluginModule[] releases) => new() { Id = "starpie.plugin.catalogfixture", Versions = releases.ToList() };
     static OfficialPluginCatalog Catalog(OfficialPluginCatalogEntry entry) => new() { SchemaVersion = 2, ReleaseTag = "test", Modules = new() { entry } };
     static void Reject(Action call) { try { call(); throw new Exception("catalog unexpectedly accepted"); } catch(InvalidDataException) { checks++; } }
     static async Task Main()

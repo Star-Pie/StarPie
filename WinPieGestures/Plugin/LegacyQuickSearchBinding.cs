@@ -10,9 +10,7 @@ internal static class LegacyQuickSearchBinding
     internal static bool Matches(ActionItem action)
     {
         bool system = string.Equals(action.Type, "System", StringComparison.OrdinalIgnoreCase);
-        bool systemPlugin = action.Type == "Plugin" &&
-            string.Equals(action.PluginActionRef?.FullId, "starpie.builtin.system.system", StringComparison.OrdinalIgnoreCase);
-        if (!system && !systemPlugin) return false;
+        if (!system) return false;
         var parameters = ActionParameterProjection.Project(action);
         return IsSearchPreset(parameters[nameof(action.Parameter)]);
     }
