@@ -376,32 +376,14 @@ internal sealed class PluginCommandService : PluginGatedService, IHostCommandSer
     {
     }
 
-    /// <summary>
-    /// 终端标识与其词条键。<b>顺序即宿主动作编辑器里的下拉顺序</b>（可见项在前、隐藏变体在后）。
-    /// <para>
-    /// 这是终端清单的<b>唯一来源</b>：外移后的「运行命令」动作（<c>CommandAction</c>）直接
-    /// 从 <see cref="Terminals"/> 取这份清单，不在插件里另抄一份 —— 所以不存在
-    /// 「宿主改了下拉、插件没跟上」这种漂移，切换语言时也是两边同时变。
-    /// </para>
-    /// </summary>
-    private static readonly (string Id, string TextKey)[] TerminalCatalog =
-    {
-        ("cmd", "TerminalCmd"),
-        ("powershell", "TerminalPowerShell"),
-        ("wsl", "TerminalWsl"),
-        ("cmd_hidden", "TerminalCmdHidden"),
-        ("powershell_hidden", "TerminalPowerShellHidden"),
-        ("wsl_hidden", "TerminalWslHidden"),
-    };
-
     public IReadOnlyList<CommandTerminalOption> Terminals
     {
         get
         {
             // 每次访问都重新取词条：I18n 的当前语言可以在运行时切换，缓存住的话
             // 用户切到英文之后下拉里还是中文。这里只有 6 项，重算的代价可以忽略。
-            var list = new List<CommandTerminalOption>(TerminalCatalog.Length);
-            foreach ((string id, string textKey) in TerminalCatalog)
+            var list = new List<CommandTerminalOption>(NativeActionFields.Terminals.Length);
+            foreach ((string id, string textKey) in NativeActionFields.Terminals)
             {
                 list.Add(new CommandTerminalOption { Id = id, DisplayName = I18n.T(textKey) });
             }
