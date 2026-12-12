@@ -311,7 +311,7 @@ public static class ActionExecutor
 	}
 
 	#region 测试切缝 (Test Seams)
-	internal static Action<ActionEnvelope>? EnvelopeExecutionOverride { get; set; }
+	internal static Func<NativeAction, string?, bool, bool>? NativeExecutionOverride { get; set; }
 	internal static Action<ActionItem, ActionExecutionContext?>? ActionExecutionOverride { get; set; }
 	internal static Action? ReleaseStuckModifiersOverride { get; set; }
 	internal static Action<HotkeyDetails>? InputPanelHotkeyExecutionOverride { get; set; }
@@ -323,7 +323,7 @@ public static class ActionExecutor
 	internal static void ResetTestSeams()
 	{
 		ActionExecutionOverride = null;
-		EnvelopeExecutionOverride = null;
+		NativeExecutionOverride = null;
 		ReleaseStuckModifiersOverride = null;
 		InputPanelHotkeyExecutionOverride = null;
 		KeyboardInputSenderOverride = null;
@@ -464,11 +464,7 @@ public static class ActionExecutor
 
 		try
 		{
-			if (EnvelopeExecutionOverride != null)
-			{
-				EnvelopeExecutionOverride(envelope);
-			}
-			else if (ActionExecutionOverride != null)
+			if (ActionExecutionOverride != null)
 			{
 				ActionExecutionOverride(action, envelope.Context);
 			}
@@ -517,7 +513,7 @@ public static class ActionExecutor
 			switch (action.Type?.Trim())
 			{
 				case "Hotkey":
-					var hotkey = action.ExtensionData?.TryGetValue(nameof(action.Parameter), out var saved) == true ? saved : action.Parameter;
+					var hotkey = !privateInput && action.ExtensionData?.TryGetValue("hotkey", out var saved) == true ? saved : action.Parameter;
 					if (!string.IsNullOrWhiteSpace(hotkey)) ExecuteHotkey(hotkey, privateInput);
 					return;
 				case "Text":
@@ -531,7 +527,7 @@ public static class ActionExecutor
 				Plugins.PluginHost.NotifyUser(I18n.T("NativeActionFailed"), I18n.T("NativeActionInvalid"));
 				return;
 			}
-			if (!native.Execute(monitor, privateInput))
+			if (!(NativeExecutionOverride?.Invoke(native, monitor, privateInput) ?? native.Execute(monitor, privateInput)))
 			{
 				if (privateInput) throw new InvalidOperationException("Action failed");
 				Plugins.PluginHost.NotifyUser(I18n.T("NativeActionFailed"), I18n.T("NativeActionNotStarted"));
@@ -931,7 +927,7 @@ public static class ActionExecutor
 				}
 				break;
 			}
-			case "StarPie.Builtin.ScreenOCR":
+			case LegacyActionMigration.OldOcrVerb:
 			case "builtin_ocr":
 			case "Ocr":
 			case "ScreenOcr":
@@ -2364,7 +2360,7 @@ public static class ActionExecutor
         if (string.IsNullOrWhiteSpace(path)) return false;
 
         string file = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
-        AppLogger.LogInfo($"Executing Launch: Path='{file}', Args='{arguments}', Mode={mode}");
+        AppLogger.LogInfo($"Executing Launch: Mode={mode}");
 
         // HTTP(S) 目标既不能按 exe 名去切换已有窗口，也不能因为含 '!' 或缺 .exe 后缀被推断成打包应用 appId。
         bool isHttpUrl = IsHttpUrlTarget(file);
@@ -2582,7 +2578,7 @@ public static class ActionExecutor
 		string shell = hidden ? term.Substring(0, term.Length - "_hidden".Length) : term;
 		// Escape embedded quotes for the cmd/PowerShell wrappers ("" is the escape inside Windows quoting)
 		string quoted = command.Replace("\"", "\"\"");
-		AppLogger.LogInfo($"Executing Command: Shell='{shell}', Hidden={hidden}, Cmd='{command}'");
+		AppLogger.LogInfo($"Executing Command: Shell='{shell}', Hidden={hidden}");
 		try
 		{
 			switch (shell)
@@ -2612,7 +2608,7 @@ public static class ActionExecutor
 		}
 		catch (Exception ex)
 		{
-			AppLogger.LogError($"Failed to run command '{command}' in '{terminal}'", ex);
+			AppLogger.LogError($"Command failed ({ex.GetType().Name})");
 			return false;
 		}
 	}

@@ -101,7 +101,7 @@ public partial class ShellActionPickerWindow : Window
 			Provider = "Windows 10/11 WinRT 原生引擎",
 			Category = "System",
 			Icon = "🔍",
-			Verb = "StarPie.Builtin.ScreenOCR",
+			Verb = "ScreenOcr",
 			TargetType = "全屏幕任意区域",
 			Requirement = "全局可用 (无需选文件)",
 			Description = "快速唤起本地离线 OCR 识别引擎，鼠标拉框截取屏幕任意文字直接存入剪贴板",

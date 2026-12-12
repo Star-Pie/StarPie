@@ -20,7 +20,7 @@ internal static class Program
 
     private static void Main()
     {
-        var fixture = Directory.CreateTempSubdirectory("StarPieLaunchPlacement-");
+        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "StarPieLaunchPlacement-" + Guid.NewGuid().ToString("N")));
         string user = Path.Combine(fixture.FullName, "user");
         Environment.SetEnvironmentVariable("LOCALAPPDATA", user);
         Environment.SetEnvironmentVariable("APPDATA", user);
@@ -32,7 +32,7 @@ internal static class Program
             Check(SHA256.HashData(actual).SequenceEqual(SHA256.HashData(expected)), "executing exact candidate");
             var launch = JsonSerializer.Deserialize<ActionItem>("{\"Type\":\"Launch\"}")!;
             Check(!launch.LaunchOnCursorMonitor, "legacy action preserves launch policy");
-            var source = new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="launch"}, LaunchOnCursorMonitor=true };
+            var source = new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="launch"}, Parameter="demo.exe", LaunchOnCursorMonitor=true };
             Check(LaunchMonitorPlacement.IsSupportedAction(launch) && !LaunchMonitorPlacement.IsSupportedAction(source),
                 "only native Launch receives a monitor before migration");
             Check(!LaunchMonitorPlacement.IsSupportedAction(new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="different"} }) &&
@@ -66,19 +66,20 @@ internal static class Program
             var observed=new List<string?>();
             try
             {
-                ActionExecutor.EnvelopeExecutionOverride = envelope =>
+                ActionExecutor.NativeExecutionOverride = (action, monitor, _) =>
                 {
-                    Check(envelope.Action.Type == "Launch" && envelope.Action.PluginActionRef == null, "monitor belongs to native launch");
-                    observed.Add(envelope.LaunchMonitor);
+                    Check(action.Type == "Ocr" ? monitor == null : action.Type == "Launch" && action.Parameter == "demo.exe", "native launch consumes its own snapshot");
+                    observed.Add(monitor);
+                    return true;
                 };
                 Check(ActionExecutor.ProcessActionEnvelope(second) && ActionExecutor.ProcessActionEnvelope(first) && observed.SequenceEqual(new[]{"Right","Left"}),
                     "consume in reverse order without rebinding cursor or crossing invocation Tasks");
                 var invalid = new ActionEnvelope(first.Action, new ActionExecutionContext(0,0,"",() => false), "Left");
                 Check(!ActionExecutor.ProcessActionEnvelope(invalid) && observed.Count==2, "invalid gesture target prevents dispatch");
-                Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(unrelated)) && observed[^1] == null,
+                Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(new ActionItem { Type="Ocr" })) && observed[^1] == null,
                     "later unrelated action has no ambient monitor state");
             }
-            finally { ActionExecutor.EnvelopeExecutionOverride=null; }
+            finally { ActionExecutor.NativeExecutionOverride=null; }
 
             const string path=@"C:\Tools\Cad.exe";
             var started=DateTime.UtcNow;

@@ -61,6 +61,7 @@ internal readonly record struct NativeAction(string Type, string Parameter, Proc
             if (type == "ShellTool" && mode != ProcessLaunchMode.Default && !ActionExecutor.SupportsShellToolLaunchMode(value.Trim()))
                 return false;
         }
+        if (type == "System" && !SlotViewModel.SystemPresets.ContainsKey(value) && !LegacyQuickSearchBinding.IsSearchPreset(value)) return false;
         if (type == "SwitchWindow" && (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int slot) || slot is < 1 or > MaxSlot)) return false;
         if (type == "WindowOpacity" && (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double opacity) ||
             !double.IsFinite(opacity) || opacity < WindowTiler.MinOpacityPercent || opacity > WindowTiler.MaxOpacityPercent)) return false;

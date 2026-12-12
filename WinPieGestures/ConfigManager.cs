@@ -193,7 +193,6 @@ public static class ConfigManager
 	public static void EnsureConfigHealth(AppConfig currentConfig)
 	{
 		if (currentConfig == null) return;
-		LegacyActionMigration.Upgrade(currentConfig);
 		if (string.IsNullOrWhiteSpace(currentConfig.ActiveConfigProfileName))
 		{
 			currentConfig.ActiveConfigProfileName = "默认配置";
@@ -327,6 +326,8 @@ public static class ConfigManager
 			profile.SyncActiveLayerFromRootProperties();
 		}
 
+		// 先完成旧版 Tile → Launch 自愈，避免绕过 Launch 的历史禁用偏好。
+		LegacyActionMigration.Upgrade(currentConfig);
 		CleanLegacyActionBase64(currentConfig);
 		EnsureTriggerHealth(currentConfig);
 	}
