@@ -648,6 +648,14 @@ public static string FormatKeyName(string? keyStr, uint vkCode = 0)
 		Add("BtnTest", "测试", "測試", "Test", "テスト");
 		Add("BtnBrowseFolder", "选择文件夹...", "選擇資料夾...", "Browse Folder...", "フォルダーを選択...");
 		Add("ActionTypeFolder", "\ud83d\udcc2 打开文件夹", "\ud83d\udcc2 開啟資料夾", "\ud83d\udcc2 Open Folder", "\ud83d\udcc2 フォルダーを開く");
+		Add("NativeLaunchMode", "启动权限", "啟動權限", "Launch permissions", "起動権限");
+		Add("NativeLaunchDefault", "跟随StarPie权限", "跟隨StarPie權限", "Follow StarPie permissions", "StarPie の権限に従う");
+		Add("NativeLaunchAdmin", "管理员权限", "系統管理員權限", "Administrator permissions", "管理者権限");
+		Add("NativeLaunchStandard", "普通用户权限", "一般使用者權限", "Standard user permissions", "標準ユーザー権限");
+		Add("NativeActionInvalid", "请检查动作参数和启动权限。", "請檢查動作參數與啟動權限。", "Check the action parameters and launch permissions.", "アクションの引数と起動権限を確認してください。");
+		Add("NativeActionFailed", "动作执行失败", "動作執行失敗", "Action failed", "アクションに失敗しました");
+		Add("NativeActionNotStarted", "操作已取消或执行失败，未更改启动权限重试。", "操作已取消或執行失敗，未變更啟動權限重試。", "The action was canceled or failed. No other permissions were attempted.", "操作がキャンセルされたか失敗しました。別の権限での再試行は行っていません。");
+		Add("RetiredPlugin", "此插件的功能已内置，无需安装。", "此外掛的功能已內建，無需安裝。", "This feature is built in. No plugin is needed.", "この機能は組み込み済みのため、プラグインは不要です。");
 		Add("ActionTypeHotkeyShort", "快捷热键", "快捷熱鍵", "Hotkey", "ショートカット");
 		Add("ActionTypeOcrShort", "截屏识字 (OCR)", "截圖識字 (OCR)", "Screen OCR", "画面OCR");
 		Add("ActionTypeLaunchShort", "启动程序", "啟動程式", "Run App", "アプリ起動");
