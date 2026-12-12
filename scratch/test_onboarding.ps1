@@ -1,4 +1,5 @@
 param(
+    [Parameter(Mandatory)][string]$LegacyStarPieCandidateDir,
     [switch]$KeepSandbox
 )
 
@@ -45,7 +46,7 @@ try {
     $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
     $projectPath = Join-Path $repoRoot "scratch\test_onboarding.csproj"
 
-    dotnet run --project $projectPath -c Release --no-launch-profile
+    dotnet run --project $projectPath -c Release --no-launch-profile "-p:LegacyStarPieCandidateDir=$LegacyStarPieCandidateDir"
     $exitCode = $LASTEXITCODE
 
     if ($exitCode -eq 0) {

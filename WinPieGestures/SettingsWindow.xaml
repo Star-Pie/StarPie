@@ -4743,17 +4743,6 @@
               <TextBlock Name="OfficialPluginsStatusText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
               <TextBlock Name="PluginReleaseStatsStatusText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
               <TextBlock Name="PluginsOfflineGuideText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,10" TextWrapping="Wrap" />
-              <Border Name="OfficialPluginsOnboardingBanner" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                      BorderThickness="1" CornerRadius="9" Padding="12,9" Margin="0,0,0,12" Visibility="Collapsed">
-                <DockPanel>
-                  <Button Name="OnboardingBannerInstallButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButtonStyle}" MinHeight="30"
-                          VerticalAlignment="Center" Margin="10,0,0,0" Padding="10,4" FontSize="11.5" Click="OnboardingBannerInstallButton_Click" />
-                  <StackPanel>
-                    <TextBlock Name="OnboardingBannerTitleText" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
-                    <TextBlock Name="OnboardingBannerSubheaderText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
-                  </StackPanel>
-                </DockPanel>
-              </Border>
               <ItemsControl Name="OfficialPluginItemsControl" ItemsPanel="{StaticResource PluginLibraryCards}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

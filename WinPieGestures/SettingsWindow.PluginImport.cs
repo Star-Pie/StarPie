@@ -16,7 +16,7 @@ public partial class SettingsWindow
     private void LocalizePluginDownloadChannels()
     {
         if (PluginDownloadChannelComboBox == null) return;
-        PluginDownloadChannelComboBox.ToolTip = I18n.T("OfficialPluginsOnboardingChannelHint");
+        PluginDownloadChannelComboBox.ToolTip = I18n.T("PluginDownloadChannelHint");
         ProbePluginSourcesButton.Content = I18n.T("SourceProbeButton");
         string selected = OfficialPluginDownloadOptions.NormalizeChannel(ConfigManager.CurrentConfig?.OfficialPluginDownloadSource ?? OfficialPluginDownloadOptions.ChannelAtomGit);
         _localizingPluginChannels = true;

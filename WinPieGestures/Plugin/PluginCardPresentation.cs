@@ -7,17 +7,10 @@ internal static class PluginCardPresentation
     {
         "starpie.plugin.quicksearch" => "\uE721",
         "starpie.plugin.cadcommand" => "\uE809",
-        "starpie.builtin.folder" => "\uE8B7",
         "starpie.plugin.sound" => "\uE767",
         "starpie.plugin.keypadlayer" or "starpie.plugin.temporarykeyboard" => "\uE765",
         "starpie.plugin.macro" => "\uE768",
-        "starpie.builtin.weburl" => "\uE774",
-        "starpie.builtin.command" or "starpie.builtin.shelltool" => "\uE756",
-        "starpie.builtin.tile" or "starpie.builtin.switchwindow" => "\uE8A9",
-        "starpie.builtin.movemonitor" or "starpie.builtin.windowopacity" or "starpie.builtin.toggletopmost" => "\uE7F4",
-        "starpie.builtin.system" => "\uE713",
-        "starpie.builtin.launch" => "\uE8A7",
-        "starpie.plugin.qrscanner" or "starpie.builtin.ocr" => "\uE722",
+        "starpie.plugin.qrscanner" => "\uE722",
         "starpie.plugin.floatingball" or "starpie.plugin.desktoppet" => "\uE7FC",
         _ => "\uE74C"
     };
