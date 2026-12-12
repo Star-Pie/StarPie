@@ -36,7 +36,9 @@
 - 普通插件动作保存为 `ActionItem.Type = "Plugin"` 与 `PluginActionRef`，参数保存在 `ExtensionData`。
 - 类型下拉刷新、语言切换和普通属性通知不得清空 `PluginActionRef` 或参数。
 - `SelectedPluginActionFullId` 忽略 UI 绑定产生的空值写入；真正选择新动作时才替换引用。
-- 官方类型认领的历史裸字段只通过 `ActionParameterProjection` 的白名单投影，不复制外观字段。
+- `LegacyActionMigration` 在配置健康检查、单方案导入和旧动作面板导入时识别固定的十二组旧模块与贡献点。只处理匹配的绑定；`OpenFolder`、`Url`、`ScreenOcr`、`TileRestore` 归一为原生动作，保留位置、名称、图标、子树和未知扩展字段。`ActionParameterProjection` 投影时扩展值优先。
+- 新配置标记 `NativeActionsMigrated=true`。旧配置在第一次转换时读取对应的旧插件登记表，不加载插件；已停用模块的槽位转为 `None`，原类型保存在 `SuspendedNativeType`，用户可以重新选择动作。已迁移配置不重复应用旧偏好。配置迁移本身不触发写盘，不删除旧插件目录。
+- `registry.json` 的 `claimedTypes` 被忽略，并在下一次正常保存时自然消失。回退到依赖该字段的版本需要恢复旧登记表与旧配置备份。
 - 同一设置有多个来源时：动作参数 > 插件级设置 > 插件默认。
 
 ## 插件参数
@@ -103,7 +105,7 @@ LongPressDelayMs 缺失时保留450ms默认值，显式0作为合法值往返保
 
 ### 启动程序的显示器偏好
 
-`ActionItem.LaunchOnCursorMonitor` 为可选布尔值，缺省和显式 `false` 均使用原来的启动与窗口切换行为。它属于单个动作，随方案、图层和子动作的克隆保留。旧式 `Launch` 与官方 `starpie.builtin.launch.launch` 贡献使用相同字段，其他贡献不消费它。显示器名称属于单次触发的临时状态，不写入配置。
+`ActionItem.LaunchOnCursorMonitor` 为可选布尔值，缺省和显式 `false` 均使用原来的启动与窗口切换行为。它属于单个动作，随方案、图层和子动作的克隆保留。旧官方启动引用在导入时还原为 `Launch`，只有该原生动作消费显示器快照，插件调用不继承此值。显示器名称属于单次触发的临时状态，不写入配置。
 
 ## 每个轮盘层的菜单深度
 
