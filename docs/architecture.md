@@ -14,7 +14,7 @@ StarPie 将 CAD 类软件中的空间手势轮盘扩展到 Windows 桌面全局�
 | `MouseHook.cs` / `KeyboardHook.cs` | 低级全局输入钩子，只做轻量捕获 |
 | `RadialWindow.xaml(.cs)` | 透明轮盘窗口、渲染与动画 |
 | `SettingsWindow.xaml(.cs)` | 按需创建的设置控制台和实时预览 |
-| `ActionExecutor.cs` | 动作排队、调度及内建快捷键执行入口 |
+| `ActionExecutor.cs` | 动作排队、目标复核及快捷键、原生动作和插件动作的分流入口 |
 | `ConfigManager.cs` 与模型 | 配置读写、导入导出和兼容 |
 | `WinPieGestures/Plugin/` | 插件宿主、运行时、安装、能力与参数 UI |
 | `Renderers/` | 轮盘几何渲染策略 |
@@ -34,13 +34,14 @@ Windows hooks / tray
         ↓
 GestureController ──→ RadialWindow
         ↓
-ActionExecutor ──→ Built-in Hotkey
-        └────────→ PluginHost → PluginRuntime → typed path modules
+ActionExecutor ──→ Hotkey / Text / NativeAction → 宿主实现
+        └─ Plugin → PluginHost → PluginRuntime → typed path modules
 
 SettingsWindow → view models / ConfigManager / PluginHost
 Plugin implementation → StarPie.Plugin.Abstractions only
 ```
 
+- 原生动作沿用已有队列和 `ActionItem.Type`。`NativeAction` 负责参数准备和执行，`NativeActionFields` 为面板提供字段，不创建插件身份或注册表。
 - UI 不直接承担插件加载、执行或状态机。
 - `PluginHost` 是主程序与插件系统的唯一接缝。
 - `PluginRuntime` 统一实例、激活、租约、停用与卸载；各路径模块拥有强类型请求和自身策略。

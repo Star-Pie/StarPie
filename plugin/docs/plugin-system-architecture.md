@@ -1,12 +1,6 @@
 # StarPie 插件系统架构与调用路径
 
-> **本分支采用本方案**（2026-09-17 与上游 `dev-plugin` 同步后并入）：本文档描述的是「统一调用运行时 + 路径模块 + 活动调用租约 + 异步停用状态机」重构，即本分支的**现行实现**。此前曾判定它与 `AGENTS.md` §4 的顶层类型认领机制在 `PluginHost` 上不可共存，并据此删除了新增模块 `PluginRuntime` / `PluginPathModules`（915 行）；同步上游后确认**二者可以共存** —— `PluginHost` 既经 `PluginRuntime` 登记并分流 `action-execution` / `interaction-event` / `wheel-structure` 三条路径，也经 `PluginActionClaimRegistry` 做顶层类型认领，两个模块已恢复并在用。插件系统的通用规范见 `AGENTS.md` §4，运行时重构要点见 §4。
->
-> 文档状态：宿主公共基础设施与动作执行路径已基本完成；统一交互事件路径已有 SDK 1.10 契约与有界调度候选，轮盘结构路径暂为安全占位。
->
-> 最后更新：2026-09-17
->
-> 适用读者：StarPie 维护者、插件开发者、代码审查者。
+> 本文描述当前的插件运行时、路径模块、活动调用租约和异步停用。原生动作在进入插件运行时之前分流。
 
 ---
 
@@ -188,11 +182,11 @@ flowchart TD
 | `PluginActionBinding.cs` | 将设置页的 `Type="Plugin"`、`PluginActionRef` 和动作列表绑定起来；按插件分组展示当前已安装且可用的动作。 |
 | `PluginParameterValidator.cs` | 对 `Required`、`MaxLength`、`Min`、`Max`、正则和枚举等宿主声明约束做统一校验。保存和执行共用同一入口。 |
 | `PluginParameterForm.cs` | 根据 `ParameterField` 声明生成宿主统一风格的参数控件，不允许插件提供自定义 XAML。 |
-| `PluginActionClaimRegistry.cs` | 从登记表中的官方 `ClaimedTypes` 快照建立历史顶层类型到官方插件动作的兼容路由；社区插件不能进入这张认领表。 |
-| `ActionParameterProjection.cs` | 将旧 `ActionItem` 的裸字段投影为认领插件需要的参数字典，支持历史配置通过插件路径继续执行。 |
-| `PluginHostServices.cs` | 实现 `IPluginContext` 的宿主服务，包括日志、设置、通知、剪贴板、启动程序、命令、Shell、窗口、截屏、系统预设和事件服务；带真实后果的服务在运行时执行能力门禁。 |
+| `PluginHostServices.cs` | 实现 `IPluginContext` 的日志、设置、通知、剪贴板、进程、窗口、截屏、系统预设与事件服务；有副作用的服务保留能力检查。 |
+| `LegacyActionMigration.cs` | 在旧配置读取边界转换历史绑定，排除已退役的安装包。 |
+| `ActionParameterProjection.cs` | 将原生动作参数投影给表单和队列，不依赖插件对象。 |
 
-当前动作执行的核心路径是：
+当前插件动作执行的核心路径是：
 
 ```text
 ActionExecutor
@@ -200,7 +194,7 @@ ActionExecutor
 PluginRuntime
     ↓ ActionExecutionPathModule
 PluginActionRequest
-    ↓ PluginId + ContributionId / 官方历史类型认领
+    ↓ PluginId + ContributionId
 PluginActivationCoordinator
     ↓ 必要时惰性加载 PluginInstance
 PluginCatalog
@@ -216,7 +210,7 @@ IActionContribution.ExecuteAsync()
 
 | 模块 | 当前职责 |
 |---|---|
-| `PluginRegistryStore.cs` | 原子读写 `registry.json` 和 `health.json`；串行化登记更新、记录启用状态、来源、哈希、能力确认、类型认领和健康度；损坏时备份后重建。 |
+| `PluginRegistryStore.cs` | 原子读写 `registry.json` 和 `health.json`；串行化登记更新、记录启用状态、来源、哈希、能力确认和健康度；损坏时备份后重建。 |
 | `PluginSettings.cs` | 管理每个插件私有的 `settings.json`，与主程序 `config.json` 分离。 |
 | `PluginLogger.cs` | 写入按插件分文件的日志，执行限流、旧日志清理，并将重要警告和错误镜像到主日志。 |
 | `OfficialPluginClient.cs` | 从官方 catalog 刷新模块、下载和解压官方包，校验包大小、包哈希、模块清单和程序集哈希，并以 `OfficialCatalog` 来源安装。 |
@@ -230,7 +224,7 @@ IActionContribution.ExecuteAsync()
 
 | 文件 | 当前接缝 |
 |---|---|
-| `ActionExecutor.cs` | 识别内建动作、官方历史类型认领和普通 `Type="Plugin"` 动作；插件分支只调用 `PluginHost`，不直接接触插件对象。 |
+| `ActionExecutor.cs` | 识别原生动作和普通 `Type="Plugin"` 动作；插件分支只调用 `PluginHost`，不直接接触插件对象。 |
 | `ActionItem.cs` | 持久化 `PluginActionRef`、插件参数 `ExtensionData` 和未知字段，保证普通插件动作可以安全写入主配置。 |
 | `App.xaml.cs` | 在启动和退出阶段装配插件系统；支持 `--plugin-paths`、`--plugin-selftest`，退出时统一停用插件。 |
 | `ConfigManager.cs` / `AppConfig.cs` | 保存插件系统偏好和动作槽位引用；插件登记与健康度仍由独立的 `registry.json` / `health.json` 管理。 |
@@ -515,50 +509,11 @@ sequenceDiagram
 
 ---
 
-## 8.1 官方在线模块、类型认领与宿主能力
+## 8.1 原生动作与扩展插件
 
-### 内建动作的最终分工
+`ActionExecutor` 消费动作快照。快捷键和文本直接使用宿主输入实现；`NativeAction` 处理程序、文件夹、网址、命令、系统与右键工具、系统预设、OCR 与五种窗口操作。不构造插件输入、加载上下文或租约。
 
-`Hotkey` 是唯一保留在 `BuiltinActionCatalog` 的内建动作。它也是未配置槽位的占位类型，不能外移；否则用户停用某个动作包后，空槽位也会变成“动作不可用”。
-
-其余 12 个原内建动作以 `StarPie-Official-Plugins` 仓库中的单动作模块独立发布，并由主程序从官方 catalog 下载：
-
-```text
-Launch / WebUrl / Folder / Command / ShellTool
-Tile / ToggleTopmost / MoveMonitor / WindowOpacity / SwitchWindow
-Ocr / System
-```
-
-单动作包的拆分粒度就是用户可以停用的粒度。插件工程只依赖 `StarPie.Plugin.Abstractions`，并以 `Private=false` 引用它；主工程不引用插件类型，也不再构建或随发行包复制官方模块 DLL。
-
-### 顶层类型认领（Type Claim）
-
-旧配置以 `ActionItem.Type` 保存动作身份，例如 `Launch`、`Url` 或 `Tile`。为了保留旧动作类型的持久化形态，官方在线模块通过程序集静态元数据声明：
-
-```text
-StarPiePluginTypeClaims = "Launch=launch"
-```
-
-`PluginActionClaimRegistry` 只读取登记表中的官方模块认领快照，将顶层类型解析为 `PluginId + ContributionId`。它不加载 DLL、不执行插件代码，也不承担参数校验或调度。
-
-动作派发顺序是固定契约：
-
-```text
-ActionExecutor
-  1. BuiltinActionCatalog（Hotkey）
-  2. PluginActionClaimRegistry（旧 Type → 官方在线模块贡献点，唯一所有者）
-  3. Type="Plugin" 普通社区插件动作
-
-已完成官方插件交割的旧 Type 不再进入历史 switch；未迁移的遗留类型仍按主程序兼容逻辑处理。
-```
-
-认领规则：
-
-- 只有登记为 `Official` 的官方在线模块可以认领顶层类型；
-- 不能认领 `Plugin` 或仍在内建目录中的类型；
-- 多个官方模块争抢同一类型时整组拒绝，绝不采用后写覆盖；
-- 已认领贡献点不显示在普通“插件动作”子下拉中，避免同一功能出现两种互不兼容的持久化形态；
-- 认领动作的旧裸字段由 `ActionParameterProjection` 投影为参数字典，再进入 `PluginRuntime.Actions` 的统一激活、校验、租约和调用路径。
+`Type="Plugin"` 才能通过 `PluginHost` 创建插件动作请求。原有的快捷搜索预设先转换为独立搜索插件的普通动作。旧配置、别名及禁用处理见 [配置兼容规范](../../docs/config-compatibility.md)。
 
 ### 官方在线模块同步
 
@@ -570,7 +525,7 @@ ActionExecutor
   → 下载用户选定的 .spkg
   → 校验包大小、包 SHA-256、module.manifest.json 与程序集 SHA-256
   → 安装到 plugin-data 并标记 Official
-  → 启用模块并重建 PluginActionClaimRegistry
+  → 按用户选择和已保存偏好启用模块，通知界面刷新
 ```
 
 网络请求、下载和解压只在用户明确点击刷新或安装时执行，绝不进入启动、鼠标钩子或手势动作热路径。网络失败不会影响本地已安装模块；社区插件候选区 `程序目录\plugin` 仅保留给手动安装社区 DLL。
@@ -794,7 +749,7 @@ sequenceDiagram
 
 文件：`WinPieGestures/ActionExecutor.cs`
 
-所有动作先进入一个单读者 `Channel<ActionItem>`。这保证内置 Sequential 动作和插件 Sequential 动作按顺序进入动作线程。
+所有动作先进入一个单读者 `Channel<ActionEnvelope>`。这保证内置 Sequential 动作和插件 Sequential 动作按顺序进入动作线程。
 
 插件分支只调用 `PluginHost`，不会直接接触插件对象。
 

@@ -131,6 +131,20 @@ git diff -- .\tests\i18n_baseline.json
 
 当前双仓库候选指纹、准确命令/退出码、独立复核与实机验收清单见[音效迁移验收记录](plans/beta7-sound-plugin-verification.md)。日志及编译产物保留在被忽略的 `scratch/beta7-verification/`，不作为产品或源码提交。
 
+## 原生动作与插件分流回归
+
+使用本轮时间戳候选的绝对路径作为 `$candidate`，下列探针不执行真实系统动作：
+
+```powershell
+dotnet run --project scratch/native-action-tests/NativeActions.csproj -c Release "-p:StarPieCandidateDir=$candidate"
+dotnet run --project scratch/t6-launch-tests/LaunchPlacementTests.csproj -c Release "-p:StarPieCandidateDir=$candidate"
+dotnet run --project scratch/catalog-tests/test_catalog.csproj -c Release "-p:StarPieCandidateDir=$candidate"
+```
+
+- 回归覆盖十二个原生动作的可见性、轮盘和面板队列分流、旧引用与别名、隐藏槽位、明确禁用、启动权限、显示器快照、SDK 废弃签名和登记表往返。配合 `--plugin-selftest <独立测试插件 DLL> --skip-invoke` 检查普通插件。
+- `scratch/test_onboarding.ps1` 和 `scratch/onboarding-download-tests/run.ps1` 是旧安装引导的历史探针，只接受 `-LegacyStarPieCandidateDir` 指定的回迁前版本，不作为当前候选通过证据。
+- 人工检查：无插件、关闭插件系统、旧版升级三种环境。确认设置不再提示安装，轮盘、子动作、手势、动作面板的编辑与执行正常，禁用项不会恢复，宏等普通插件仍能独立启停。真实启动、OCR、窗口操作与视觉效果由用户验收。
+
 ## 进程运行时审查回归
 
 `scratch/process-runtime-review-tests/test_process_runtime.csproj` 必须传入明确的 `CandidateDirectory`，引用该目录中的宿主与 SDK；启动时验证宿主副本哈希，避免嵌套旧产物污染引用。
