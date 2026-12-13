@@ -227,6 +227,11 @@ Check(invalidShell.CancelAction.Type == "None", "invalid legacy shell mode never
 var unrelated = Old("Ocr"); unrelated.PluginActionRef!.ContributionId = "future";
 LegacyActionMigration.Upgrade(new AppConfig { CancelAction = unrelated }, registry);
 Check(unrelated.PluginActionRef.FullId == "starpie.builtin.ocr.future", "do not redirect unknown contributions");
+var unknownBuiltin = Old("Launch");
+unknownBuiltin.PluginActionRef!.PluginId = "starpie.builtin.launch.future";
+string beforeMigration = JsonSerializer.Serialize(unknownBuiltin);
+LegacyActionMigration.Upgrade(new AppConfig { CancelAction = unknownBuiltin }, registry);
+Check(JsonSerializer.Serialize(unknownBuiltin) == beforeMigration, "unknown builtin binding preserved even with a known contribution");
 Check(typeof(IHostScreenCaptureService).GetMethod("CaptureAndRecognize")!.IsDefined(typeof(ObsoleteAttribute)), "legacy public SDK entry remains available");
 // On a cold host, a missing plugin must never dispatch a real action or open the selector.
 Check(typeof(ActionItem).Assembly.GetType("WinPieGestures.OcrManager") == null &&

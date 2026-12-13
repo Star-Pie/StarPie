@@ -88,7 +88,45 @@ internal static class Program
         var nullApi=Release("1.0.0","1.8.0-beta.1");nullApi.ApiVersion=null!;Reject(()=>OfficialPluginClient.ValidateCatalog(Catalog(Entry(nullApi))));
         var nullAsset=Release("1.0.0","1.8.0-beta.1");nullAsset.AssetName=null!;Reject(()=>OfficialPluginClient.ValidateCatalog(Catalog(Entry(nullAsset))));
         var nullHash=Release("1.0.0","1.8.0-beta.1");nullHash.Sha256=null!;Reject(()=>OfficialPluginClient.ValidateCatalog(Catalog(Entry(nullHash))));
+        await VerifyRetiredNamespace();
         Console.WriteLine($"PASS: {checks} catalog/compatibility/cache checks; no network or GUI.");
+    }
+
+    static async Task VerifyRetiredNamespace()
+    {
+        const string unknown = "starpie.builtin.future", nested = "StarPie.BuiltIn.launch.next";
+        const string current = "starpie.plugin.ocr", similar = "starpie.builtin-tools.example";
+        OfficialPluginCatalogEntry Package(string id) => new() { Id = id, Versions = [Release("1.0.0", "1.0.0")] };
+        var rejected = Package(unknown);
+        var catalog = new OfficialPluginCatalog { SchemaVersion = 2, ReleaseTag = "test",
+            Modules = [rejected, Package(current), Package(nested), Package(similar)] };
+        File.WriteAllText(PluginPaths.OfficialCatalogCacheFile, JsonSerializer.Serialize(new OfficialPluginCatalogCache { Catalog = catalog }));
+        OfficialPluginClient.ValidateCatalog(catalog);
+        Check(catalog.Modules.Select(m => m.Id).SequenceEqual([current, similar]), "catalog excludes the whole builtin namespace but not adjacent prefixes");
+        Check(OfficialPluginClient.TryLoadCachedCatalog(out var cached, out _, out _) &&
+            cached.Modules.Select(m => m.Id).SequenceEqual([current, similar]), "cached catalog uses the same namespace gate");
+        var refused = await OfficialPluginClient.InstallAsync(rejected.Versions.Single(), new CancellationToken(canceled: true));
+        Check(!refused.Success && refused.Error == I18n.T("RetiredPlugin"), "unlisted builtin rejected before download");
+        rejected.Versions.Single().Sha256 = "invalid";
+        Reject(() => OfficialPluginClient.ValidateCatalog(Catalog(rejected)));
+
+        var manifest = new StarPie.Plugin.PluginManifest { Id = unknown };
+        Check(!PluginManifestReader.Validate(manifest, out var failure, out var error, allowReservedIdPrefix: true) &&
+            failure == PluginScanFailure.ReservedIdPrefix && error == I18n.T("RetiredPlugin"), "official status cannot bypass manifest gate");
+        var result = PluginHost.CommitInstall(new PluginScanResult { Accepted = true, Manifest = manifest },
+            new PluginInstallOptions { Acknowledged = true, Official = true });
+        Check(!result.Success && result.Error == I18n.T("RetiredPlugin") && PluginRegistryStore.FindEntry(unknown) == null,
+            "prevalidated package cannot bypass host install gate");
+
+        foreach (string id in new[] { unknown, nested })
+            PluginRegistryStore.UpsertEntry(new PluginRegistryEntry { Id = id, Enabled = true, Official = true });
+        Check(!ActionTypeCatalog.ShouldShowPluginActionType(), "unknown builtin registrations do not expose a plugin picker");
+        Check(!PluginRegistryStore.HasRetiredEntries(), "blocked namespace alone never schedules file deletion");
+        PluginRegistryStore.UpsertEntry(new PluginRegistryEntry { Id = current, Official = true });
+        PluginHost.SyncFromDisk();
+        Check(PluginHost.Find(unknown) == null && PluginHost.Find(nested) == null && PluginHost.Find(current) != null,
+            "startup sync excludes unknown builtin registrations and keeps current OCR");
+        Check(PluginRegistryStore.FindEntry(unknown)?.Enabled == true, "runtime exclusion does not rewrite registrations");
     }
 
     static void VerifyMajorHostUpgrade()
@@ -114,7 +152,7 @@ internal static class Program
         foreach (string path in manifests)
         {
             using var data = JsonDocument.Parse(File.ReadAllText(path));
-            if (LegacyActionMigration.IsRetired(data.RootElement.GetProperty("id").GetString()))
+            if (PluginPaths.UsesRetiredNamespace(data.RootElement.GetProperty("id").GetString()))
             {
                 Check(!PluginManifestReader.TryLoad(path, out _, out _, out string reason, allowReservedIdPrefix: true) &&
                     reason == I18n.T("RetiredPlugin"), "legacy source rejected before activation");

@@ -656,7 +656,7 @@ public static string FormatKeyName(string? keyStr, uint vkCode = 0)
 		Add("NativeActionInvalid", "请检查动作参数和启动权限。", "請檢查動作參數與啟動權限。", "Check the action parameters and launch permissions.", "アクションの引数と起動権限を確認してください。");
 		Add("NativeActionFailed", "动作执行失败", "動作執行失敗", "Action failed", "アクションに失敗しました");
 		Add("NativeActionNotStarted", "操作已取消或执行失败，未更改启动权限重试。", "操作已取消或執行失敗，未變更啟動權限重試。", "The action was canceled or failed. No other permissions were attempted.", "操作がキャンセルされたか失敗しました。別の権限での再試行は行っていません。");
-		Add("RetiredPlugin", "此插件的功能已内置，无需安装。", "此外掛的功能已內建，無需安裝。", "This feature is built in. No plugin is needed.", "この機能は組み込み済みのため、プラグインは不要です。");
+		Add("RetiredPlugin", "此插件使用的 ID 前缀已停用，无法安装。", "此外掛使用的 ID 前綴已停用，無法安裝。", "This plugin uses a retired ID prefix and cannot be installed.", "このプラグインの ID 接頭辞は廃止されたため、インストールできません。");
 		Add("ActionTypeHotkeyShort", "快捷热键", "快捷熱鍵", "Hotkey", "ショートカット");
 		Add("ActionTypeLaunchShort", "启动程序", "啟動程式", "Run App", "アプリ起動");
 		Add("ActionTypeFolderShort", "打开文件夹", "開啟資料夾", "Open Folder", "フォルダー");

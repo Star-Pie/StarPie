@@ -147,6 +147,7 @@ dotnet run --project scratch/macro-input-tests/MacroInputTests.csproj -c Release
 ```
 
 - 回归覆盖十三种原生动作的轮盘和面板队列分流、十一项回迁动作的可见性、模拟输入与 SDK 服务直连、旧引用与别名、隐藏槽位、明确禁用、启动权限、显示器快照、SDK 废弃签名和登记表往返。配合 `--plugin-selftest <独立测试插件 DLL> --skip-invoke` 检查普通插件。
+- `catalog-tests` 模拟名单外的 `starpie.builtin.*`，验证目录与缓存过滤、安装和清单拦截、启动扫描排除，保留新版 OCR 与相近但不同的前缀。`native-action-tests` 验证名单外的绑定、登记及文件不被迁移或删除。
 - `native-action-tests` 还会在独立的 `fixtures` 下创建十二个不可加载的模拟旧包。覆盖在线和离线来源、旧版与新版清单、外部路径和重复登记、哈希不符、私有文件与新版 OCR 保留、文件占用、存档损坏或写入失败、注销中断重试、再次导入和重复启动。不得将探针指向真实插件目录。
 - OCR：在独立插件仓库运行 `dotnet run --project tests/starpie.plugin.ocr/Ocr.Tests.csproj -c Release`，并对该候选 DLL 运行主程序 `--plugin-selftest <OCR DLL> --skip-invoke`。检查命令页、代际和普通插件入口，不执行真实识别。主仓库原生动作探针另验证旧配置、禁用、插件缺失、SDK 转发与保留的截图门禁。
 - `scratch/test_onboarding.ps1` 和 `scratch/onboarding-download-tests/run.ps1` 是旧安装引导的历史探针，只接受 `-LegacyStarPieCandidateDir` 指定的回迁前版本，不作为当前候选通过证据。

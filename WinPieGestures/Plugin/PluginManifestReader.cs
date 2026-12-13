@@ -154,7 +154,7 @@ internal static class PluginManifestReader
             error = $"id=\"{manifest.Id}\" 不是合法的反向域名格式（全小写，至少两级，如 com.example.mytool）。";
             return false;
         }
-        if (LegacyActionMigration.IsRetired(manifest.Id))
+        if (PluginPaths.UsesRetiredNamespace(manifest.Id))
         {
             failure = PluginScanFailure.ReservedIdPrefix;
             error = I18n.T("RetiredPlugin");

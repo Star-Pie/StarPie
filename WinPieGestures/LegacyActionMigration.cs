@@ -5,10 +5,10 @@ using WinPieGestures.Plugins;
 
 namespace WinPieGestures;
 
-/// <summary>只在读取旧数据及排除已退役的安装包时识别旧身份。插件清单不能扩展这张表。</summary>
+/// <summary>只有明确列出的旧模块可以迁移配置或清理文件。插件清单不能扩展这张表。</summary>
 internal static class LegacyActionMigration
 {
-    private const string Prefix = "starpie.builtin.";
+    private const string Prefix = PluginPaths.RetiredBuiltinPrefix;
     private static readonly Dictionary<string, string> Retired = new(StringComparer.OrdinalIgnoreCase)
     {
         [Prefix + "launch"] = "Launch", [Prefix + "folder"] = "Folder", [Prefix + "weburl"] = "WebUrl",

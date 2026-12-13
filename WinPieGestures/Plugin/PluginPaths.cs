@@ -253,6 +253,12 @@ internal static class PluginPaths
     public static bool IsValidPluginId(string? pluginId) =>
         !string.IsNullOrWhiteSpace(pluginId) && IdPattern.IsMatch(pluginId);
 
+    internal const string RetiredBuiltinPrefix = "starpie.builtin.";
+
+    // 已退役的命名空间连官方包也不能使用。此判断只用于插件准入，不能据此迁移配置或删除文件。
+    internal static bool UsesRetiredNamespace(string? id) =>
+        id != null && id.Trim().StartsWith(RetiredBuiltinPrefix, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>ID 是否占用了保留前缀（官方 / 系统命名空间）。</summary>
     public static bool IsReservedPluginId(string? pluginId)
     {
