@@ -75,7 +75,6 @@ internal readonly struct ActionEnvelope
 public static class ActionExecutor
 {
 	#region 测试切缝 (Test Seams)
-	internal static Func<NativeAction, string?, bool, bool>? NativeExecutionOverride { get; set; }
 	internal static Action<ActionItem, ActionExecutionContext?>? ActionExecutionOverride { get; set; }
 	// 前期测试工程通过反射设置此钩子；输入本身及其串行化锁由 InputActions 持有。
 	internal static Action? ReleaseStuckModifiersOverride
@@ -87,7 +86,7 @@ public static class ActionExecutor
 	internal static void ResetTestSeams()
 	{
 		ActionExecutionOverride = null;
-		NativeExecutionOverride = null;
+		NativeActionDispatcher.ExecutionOverride = null;
 		InputActions.ResetTestSeams();
 	}
 	#endregion
@@ -258,7 +257,13 @@ public static class ActionExecutor
 		}
 		try
 		{
-			if (action.Type == "ActionPanel") { ActionPanelManager.RequestShow(action.Parameter, context?.TargetHwnd, context?.TargetProcessId ?? 0, context == null ? null : context.IsCurrent); return; }
+			// 面板是会话控制请求，需要在 Dispatcher 实际显示时再次复核目标。
+			if (action.Type == "ActionPanel")
+			{
+				ActionPanelManager.RequestShow(action.Parameter, context?.TargetHwnd, context?.TargetProcessId ?? 0,
+					context == null ? null : context.IsCurrent);
+				return;
+			}
 			bool privateInput = context?.PluginTargetContext != null;
 			if (privateInput && !context!.IsCurrent()) return;
 			AppLogger.LogInfo($"Executing action: Type='{action.Type}'");
@@ -267,28 +272,18 @@ public static class ActionExecutor
 				Plugins.LegacyQuickSearchBinding.Execute(context);
 				return;
 			}
-			switch (action.Type?.Trim())
+			if (action.Type?.Trim() == "None") return;
+			if (action.Type == StarPie.Plugin.PluginApi.ActionTypeName)
 			{
-				case "Hotkey":
-					var hotkey = !privateInput && action.ExtensionData?.TryGetValue("hotkey", out var saved) == true ? saved : action.Parameter;
-					if (!string.IsNullOrWhiteSpace(hotkey)) InputActions.ExecuteHotkey(hotkey, privateInput);
-					return;
-				case "Text":
-				case "String": InputActions.SendTextInput(action.Parameter); return;
-				case "Plugin": ExecutePluginActionItem(action, privateInput ? context : null); return;
-				case "None": return;
-			}
-			if (!NativeAction.TryPrepare(action, out var native))
-			{
-				if (privateInput) throw new InvalidOperationException("Invalid action parameters");
-				ActionNotifications.Show(I18n.T("NativeActionFailed"), I18n.T("NativeActionInvalid"));
+				ExecutePluginActionItem(action, privateInput ? context : null);
 				return;
 			}
-			if (!(NativeExecutionOverride?.Invoke(native, monitor, privateInput) ?? native.Execute(monitor, privateInput)))
-			{
-				if (privateInput) throw new InvalidOperationException("Action failed");
-				ActionNotifications.Show(I18n.T("NativeActionFailed"), I18n.T("NativeActionNotStarted"));
-			}
+
+			var result = NativeActionDispatcher.Dispatch(action, monitor, privateInput);
+			if (result == NativeActionResult.Completed) return;
+			if (privateInput) throw new InvalidOperationException(result.ToString());
+			ActionNotifications.Show(I18n.T("NativeActionFailed"), I18n.T(result == NativeActionResult.InvalidParameters
+				? "NativeActionInvalid" : "NativeActionNotStarted"));
 		}
 		catch (Exception ex)
 		{

@@ -675,7 +675,7 @@ internal sealed class PluginSystemService : PluginGatedService, IHostSystemServi
         // 不在这里额外包装成「成功 / 失败」——那样会把「已发起」说成「已执行完」。
         return Guard(nameof(RunPreset), () =>
         {
-            if (!LegacyQuickSearchBinding.IsSearchPreset(presetKey)) return SystemActions.ExecuteSystem(presetKey);
+            if (!LegacyActionMigration.IsQuickSearchPreset(presetKey)) return SystemActions.ExecuteSystem(presetKey);
             LegacyQuickSearchBinding.Execute(null);
             return true;
         });

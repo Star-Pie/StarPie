@@ -15,7 +15,7 @@ internal static class NativeActionFields
 
     private static ParameterField Mode(bool launch) => new()
     {
-        Key = NativeAction.ModeKey, Label = I18n.T("NativeLaunchMode"), Type = ParameterFieldType.Enum,
+        Key = NativeActionParameters.ModeKey, Label = I18n.T("NativeLaunchMode"), Type = ParameterFieldType.Enum,
         DefaultValue = nameof(ProcessLaunchMode.Default),
         FallbackParameterKey = launch ? HostActionFields.RunAsStandardUser : null,
         FallbackValueMap = launch ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -27,7 +27,7 @@ internal static class NativeActionFields
             Option(nameof(ProcessLaunchMode.StandardUser), I18n.T("NativeLaunchStandard"))],
     };
 
-    internal static IReadOnlyList<ParameterField> Extra(string? type) => NativeAction.CanonicalType(type) switch
+    internal static IReadOnlyList<ParameterField> Extra(string? type) => NativeActionTypes.CanonicalType(type) switch
     {
         "Launch" => [Mode(true)],
         "Command" or "ShellTool" => [Mode(false)],
@@ -42,7 +42,7 @@ internal static class NativeActionFields
             Key = HostActionFields.Parameter, Label = I18n.T(labelKey), Required = true, Type = kind,
             DefaultValue = initial, Options = options ?? [], Min = min, Max = max,
         };
-        return NativeAction.CanonicalType(type) switch
+        return NativeActionTypes.CanonicalType(type) switch
         {
             "Launch" => [Primary("EditLaunchPath", ParameterFieldType.File),
                 new() { Key = HostActionFields.Arguments, Label = I18n.T("FocusLaunchArgsLabel") }, Mode(true)],
@@ -55,7 +55,7 @@ internal static class NativeActionFields
                     Option("Chrome", "Google Chrome"), Option("Edge", "Microsoft Edge"), Option("Firefox", "Mozilla Firefox"),
                     Option("Custom", I18n.T("BrowserChoiceCustom"))] },
                 new() { Key = HostActionFields.BrowserPath, Label = I18n.T("EditBrowserPath"), Type = ParameterFieldType.File }],
-            "SwitchWindow" => [Primary("FocusSwitchWindowIndexLabel", ParameterFieldType.Number, "1", min: 1, max: NativeAction.MaxSlot)],
+            "SwitchWindow" => [Primary("FocusSwitchWindowIndexLabel", ParameterFieldType.Number, "1", min: 1, max: NativeActionValidator.MaxSlot)],
             "WindowOpacity" => [Primary("FocusTileOpacityLabel", ParameterFieldType.Number, "80",
                 min: WindowTiler.MinOpacityPercent, max: WindowTiler.MaxOpacityPercent)],
             "System" => [Primary("ActionTypeSystemShort", ParameterFieldType.Enum,

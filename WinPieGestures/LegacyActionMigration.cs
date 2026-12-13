@@ -19,6 +19,9 @@ internal static class LegacyActionMigration
         [Prefix + "windowopacity"] = "WindowOpacity",
     };
 
+    internal static bool IsQuickSearchPreset(string? preset) => preset?.Trim().ToLowerInvariant() is
+        "quicksearch" or "quickfinder" or "nativesearch" or "文件秒搜" or "快速秒搜" or "原生秒搜";
+
     internal static bool IsRetired(string? id) => id != null && Retired.ContainsKey(id.Trim());
 
     // 配置早于 PluginHost 初始化。只读旧偏好，不初始化插件、不移动目录、不触发损坏恢复写盘。
@@ -72,14 +75,15 @@ internal static class LegacyActionMigration
         {
             if (item == null) return;
             VisitAll(item.SubActions);
-            string? type = NativeAction.CanonicalType(item.Type);
+            string? type = NativeActionTypes.CanonicalType(item.Type);
             if (item.Type == PluginApi.ActionTypeName && item.PluginActionRef is { IsValid: true } reference)
             {
                 if (!Retired.TryGetValue(reference.PluginId, out type) ||
                     !type.Equals(reference.ContributionId, StringComparison.OrdinalIgnoreCase)) return;
                 item.PluginActionRef = null;
             }
-            if (type == null) return;
+            // 原生动作清单还含快捷键和文本；只处理曾经拆分的十二个模块，不能改写其他动作的扩展字段。
+            if (type == null || !Retired.ContainsValue(type)) return;
             // 旧动作面板优先写扩展字段。还原为主编辑器使用的字段，避免旧值覆盖日后的编辑。
             if (item.ExtensionData is { Count: > 0 } extra)
             {

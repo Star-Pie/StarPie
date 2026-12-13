@@ -74,7 +74,7 @@ internal static class ActionPanelManager
     }
     internal static ActionItem? Prepare(ActionItem action)
     {
-        return action.Type is "Hotkey" or "Text" or "String" or "Plugin" || NativeAction.CanonicalType(action.Type) != null
+        return action.Type == PluginActionBinding.TypeName || NativeActionTypes.CanonicalType(action.Type) != null
             ? action.Clone() : null;
     }
 }

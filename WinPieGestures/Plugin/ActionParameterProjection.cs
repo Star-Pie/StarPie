@@ -4,17 +4,10 @@ using StarPie.Plugin;
 
 namespace WinPieGestures.Plugins;
 
-/// <summary>原生动作编辑器与队列共用的参数投影。显式扩展值优先于旧字段。</summary>
+/// <summary>表单与旧配置迁移需要可枚举的参数字典，动作执行直接读取所需字段。</summary>
 internal static class ActionParameterProjection
 {
-    /// <summary>
-    /// 投影一份参数。<b>返回的是私有拷贝</b>：插件改写它污染不到用户正在编辑的配置对象。
-    /// </summary>
-    /// <remarks>
-    /// <b>顺序很关键</b>：先铺 <see cref="ActionItem.ExtensionData"/>，再补裸字段。
-    /// 将来参数真正迁移到新模型时，这个函数一行都不用改就能读到新值；
-    /// 而在迁移之前，它读到的就是用户配置里的原值。
-    /// </remarks>
+    /// <summary>返回独立的表单快照，显式扩展值优先于旧字段。</summary>
     public static Dictionary<string, string> Project(ActionItem action)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -29,9 +22,6 @@ internal static class ActionParameterProjection
             }
         }
 
-        // nameof 而不是字面量：宿主重命名字段时这里会变成编译错误，
-        // 而不是在运行期把一份空字典交给插件（插件侧只会看到「参数没填」，
-        // 而用户明明填过 —— 这类静默失效最难查）。
         Seed(map, nameof(action.Parameter), action.Parameter);
         Seed(map, nameof(action.Arguments), action.Arguments);
         Seed(map, nameof(action.CommandTerminal), action.CommandTerminal);

@@ -66,9 +66,9 @@ internal static class Program
             var observed=new List<string?>();
             try
             {
-                ActionExecutor.NativeExecutionOverride = (action, monitor, _) =>
+                NativeActionDispatcher.ExecutionOverride = (type, value, mode, monitor, _) =>
                 {
-                    Check(action.Type == "Ocr" ? monitor == null : action.Type == "Launch" && action.Parameter == "demo.exe", "native launch consumes its own snapshot");
+                    Check(type == "Ocr" ? monitor == null : type == "Launch" && value == "demo.exe" && mode == ProcessLaunchMode.Default, "native launch consumes its own snapshot");
                     observed.Add(monitor);
                     return true;
                 };
@@ -79,7 +79,7 @@ internal static class Program
                 Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(new ActionItem { Type="Ocr" })) && observed[^1] == null,
                     "later unrelated action has no ambient monitor state");
             }
-            finally { ActionExecutor.NativeExecutionOverride=null; }
+            finally { NativeActionDispatcher.ExecutionOverride=null; }
 
             const string path=@"C:\Tools\Cad.exe";
             var started=DateTime.UtcNow;
