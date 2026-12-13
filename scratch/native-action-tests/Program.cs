@@ -123,6 +123,22 @@ InputActions.KeyboardKeyStateOverride = _ => 0;
 InputActions.KeyboardMapVirtualKeyOverride = (key, _) => key;
 try
 {
+    // The SDK service must reach the same native sender, not enqueue or redispatch an ActionItem.
+    var host = new PluginHostActionInvoker("fixture.extension");
+    int reentries = 0;
+    ActionExecutor.ActionExecutionOverride = (_, _) => reentries++;
+    NativeActionDispatcher.ExecutionOverride = (_, _, _, _, _) => { reentries++; return false; };
+    Check(host.SendHotkey("Q") && packets.Count == 2 && packets.All(p => p.Key == 81), "SDK uses the keyboard backend directly");
+    packets.Clear();
+    Check(host.SendText(" ") && packets.Count == 2 && packets.All(p => p.Scan == 32 && (p.Flags & 4) != 0), "SDK uses the Unicode backend directly");
+    Check(reentries == 0, "SDK host calls do not reenter the queue or native dispatcher");
+    bool denied = false;
+    try { host.LaunchWithMode("", ProcessLaunchMode.Default); }
+    catch (PluginCapabilityDeniedException) { denied = true; }
+    Check(denied, "capability gate still precedes empty-path handling");
+    ActionExecutor.ActionExecutionOverride = null;
+    NativeActionDispatcher.ExecutionOverride = null;
+    packets.Clear();
     var panelTarget = new ActionExecutionContext(0, 0, "fixture", () => true, null, new ActionContext(), default);
     var shortcut = new ActionItem { Type = "Hotkey", Parameter = "Q", ExtensionData = new() { ["hotkey"] = "W" } };
     Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(shortcut, panelTarget)) && packets.Count == 2 && packets.All(p => p.Key == 81),
@@ -141,6 +157,33 @@ try
     }
 }
 finally { ActionExecutor.ResetTestSeams(); }
+// Compare execution reads with the form projection, including raw JSON's case-sensitive dictionaries.
+var overrides = new ActionItem
+{
+    Type = "Launch", Parameter = "old", Arguments = "--stale", BrowserChoice = "Chrome", BrowserPath = "legacy",
+    RunAsStandardUser = true, CommandTerminal = "powershell",
+    ExtensionData = new() { ["parameter"] = "first", ["Parameter"] = "last", ["ARGUMENTS"] = "", ["BrowserChoice"] = "Custom",
+        ["browserpath"] = "device", ["commandterminal"] = "cmd_hidden", ["RUNASSTANDARDUSER"] = "false" },
+};
+var originalJson = JsonSerializer.Serialize(overrides);
+var projected = ActionParameterProjection.Project(overrides);
+Check(NativeActionParameters.Value(overrides, "Launch", false) == projected["Parameter"] && projected["Parameter"] == "last", "case variant parameter precedence");
+Check(NativeActionParameters.Arguments(overrides) == projected["Arguments"] && projected["Arguments"] == "", "explicit empty overrides stale launch arguments");
+Check(NativeActionParameters.Terminal(overrides) == projected["CommandTerminal"] && projected["CommandTerminal"] == "cmd_hidden", "terminal precedence");
+Check(NativeActionParameters.Browser(overrides) == projected["BrowserChoice"] && NativeActionParameters.BrowserPath(overrides) == projected["BrowserPath"], "custom browser precedence");
+Check(NativeActionParameters.TryGetMode(overrides, "Launch", out var fallbackMode) && fallbackMode == ProcessLaunchMode.Default, "explicit legacy false wins");
+Check(JsonSerializer.Serialize(overrides) == originalJson, "field reads do not normalize or write back to the source");
+overrides.Type = "WebUrl";
+Check(NativeActionValidator.IsValid(overrides), "valid custom browser accepted");
+overrides.ExtensionData["browserpath"] = "";
+Check(!NativeActionValidator.IsValid(overrides), "custom browser requires a path even when a stale path exists");
+overrides.Type = "Command";
+overrides.ExtensionData["commandterminal"] = "invalid";
+Check(!NativeActionValidator.IsValid(overrides), "unknown terminal cannot fall back to the old field");
+var legacySearch = new ActionItem { Type = "System", Parameter = "Minimize", ExtensionData = new() { ["parameter"] = "QuickFinder" } };
+Check(LegacyQuickSearchBinding.Matches(legacySearch) && LegacyQuickSearchBinding.Project(null).Type == "Plugin", "old search redirects to a plugin");
+legacySearch.ExtensionData["parameter"] = "Minimize";
+Check(!LegacyQuickSearchBinding.Matches(legacySearch) && NativeActionValidator.IsValid(legacySearch), "regular system preset stays native");
 var command = Old("Command");
 var panel = Old("Launch", "demo.exe");
 panel.RunAsStandardUser = true;
