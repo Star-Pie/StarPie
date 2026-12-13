@@ -180,6 +180,17 @@ internal static class PluginHost
         }
     }
 
+    // 仅正常应用启动调用，不从配置导入、设置页刷新或无界面自检启动维护任务。
+    internal static Task CleanupRetiredPluginsAsync()
+    {
+        if (!_initialized || HeadlessMode || _safeModeActive || _enabled != _preferences.EnablePluginSystem ||
+            App.IsExiting || ConfigManager.IsTestInstanceMode() || ConfigManager.IsFallbackConfig ||
+            ConfigManager.CurrentConfig?.NativeActionsMigrated != true ||
+            (_enabled && !PluginRegistryStore.HasRetiredEntries())) return Task.CompletedTask;
+
+        return Task.Run(RetiredPluginCleanup.Run);
+    }
+
     private static readonly object ShutdownGate = new();
     private static Task? _shutdownTask;
 

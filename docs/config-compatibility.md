@@ -40,8 +40,8 @@
 - `Ocr`、`ScreenOcr`、`starpie.builtin.ocr.ocr` 及旧 `ShellTool` 的 OCR 动词转换为 `Type="Plugin"`、`PluginActionRef={PluginId:"starpie.plugin.ocr", ContributionId:"recognize"}`。此转换不受上一轮 `NativeActionsMigrated` 标志限制，重复读取不会重新迁移。已明确停用的旧绑定保持 `None`；新插件未安装或被停用时保留引用，不自动安装、启用或回退。
 - 主程序不再定义 `OcrSettings`。旧 `OcrConfig` 通过 `AppConfig.Extras` 原样往返，不会复制到插件参数中。旧文件可能含明文密钥，备份或分享前需检查。通过插件设置手动选择旧 JSON，仅导入非密钥偏好，重新确认端点、密钥和浏览器搜索设置后保存。
 - `Hotkey`、`Text` 和别名 `String` 不参与旧插件迁移。轮盘快捷键兼容 `ExtensionData["hotkey"]`；私有面板快捷键仅取 `Parameter` 并保留单组组合键校验。文本始终直接读取 `Parameter`，不裁剪或拒绝纯空白内容。空快捷键槽位仍不执行。
-- 新配置标记 `NativeActionsMigrated=true`。旧配置在第一次转换时读取对应的旧插件登记表，不加载插件；已停用模块的槽位转为 `None`，原类型保存在 `SuspendedNativeType`，用户可以重新选择动作。已迁移配置不重复应用旧偏好。配置迁移本身不触发写盘，不删除旧插件目录。
-- `registry.json` 的 `claimedTypes` 被忽略，并在下一次正常保存时自然消失。回退到依赖该字段的版本需要恢复旧登记表与旧配置备份。
+- 新配置标记 `NativeActionsMigrated=true`。旧配置在第一次转换时读取对应宿主区的登记表和 `retired-builtins.v1.json` 禁用偏好，不加载插件；已停用模块的槽位转为 `None`，原类型保存在 `SuspendedNativeType`，用户可以重新选择动作。已迁移配置不重复应用旧偏好。配置迁移本身只读；[启动清理](plugin-system.md#升级时清理旧官方动作包)另行存档后才注销旧包，保证未打开的方案及后续导入仍遵守原禁用状态。存档不可读时保守停用受影响的旧动作。
+- `registry.json` 的 `claimedTypes` 被忽略，并在下一次正常保存时自然消失。如需回退到依赖该字段的版本，升级前应备份配置和完整的 `plugin-data`（包括旧安装包），回退时一并恢复。
 - 同一设置有多个来源时：动作参数 > 插件级设置 > 插件默认。
 
 ## 插件参数
