@@ -140,7 +140,7 @@ internal sealed class PluginTextResultService : PluginGatedService, IHostLocaliz
         return Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Guard(nameof(CopyAsync), () => ActionExecutor.TrySetClipboardText(text));
+            return Guard(nameof(CopyAsync), () => ClipboardActions.TrySetClipboardText(text));
         }, cancellationToken);
     }
 
@@ -153,7 +153,7 @@ internal sealed class PluginTextResultService : PluginGatedService, IHostLocaliz
             cancellationToken.ThrowIfCancellationRequested();
             return Guard(nameof(OpenWebUrlAsync), () =>
             {
-                ActionExecutor.ExecuteWebUrl(url, "Default", null, privateResult: true);
+                LaunchActions.ExecuteWebUrl(url, "Default", null, privateResult: true);
                 return true;
             });
         }, cancellationToken);

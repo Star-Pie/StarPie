@@ -99,15 +99,15 @@ internal static class Program
                 follows++;
                 return info.FileName == path && device == "Left";
             }
-            Check(ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start, "Left", Follow) &&
+            Check(LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start, "Left", Follow) &&
                 follows == 1 && starts == 0 && toggles == 0, "existing target with opt-in follows instead of legacy toggle");
-            Check(ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start) &&
+            Check(LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start) &&
                 follows == 1 && starts == 0 && toggles == 1, "option off preserves ordinary existing-window toggle");
-            Check(ActionExecutor.ExecuteLaunchWithMode(path, "/edit", ProcessLaunchMode.Default, Toggle, Start, "Left",
+            Check(LaunchActions.ExecuteLaunchWithMode(path, "/edit", ProcessLaunchMode.Default, Toggle, Start, "Left",
                 (info, device) => info.Arguments == "/edit" && Follow(info, device)) && follows == 2 && toggles == 1,
                 "original path and arguments reach placement backend exactly once");
-            ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.StandardUser, Toggle, Start, "Left", Follow);
-            ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Administrator, Toggle, Start, "Left", Follow);
+            LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.StandardUser, Toggle, Start, "Left", Follow);
+            LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Administrator, Toggle, Start, "Left", Follow);
             Check(follows == 2 && toggles == 2 && starts == 1, "permission modes preserve ordinary dispatch");
             WindowSnapshot Window(int pid=11,long style=0,nint owner=0,bool minimized=false,bool visible=true) =>
                 new(){Handle=10,ProcessId=pid,Title="Main",ClassName="FixtureMain",Width=640,Height=480,IsVisible=visible,IsIconic=minimized,Owner=owner,ExStyle=style};

@@ -429,7 +429,7 @@ internal static class Program
             AssertHotkeyParses("Shift+Ctrl+" + alias, 2);
         }
 
-        var legacy = ActionExecutor.ParseHotkey("OemOpenBrackets");
+        var legacy = InputActions.ParseHotkey("OemOpenBrackets");
         Assert(legacy.Steps.Count == 1 && legacy.Steps[0].MainKey == 0,
             "The raw OEM token counterexample must remain unparseable without normalization.");
     }
@@ -784,16 +784,16 @@ internal static class Program
     {
         string startMarker = BeginAppLogSegment();
 
-        var captured = new List<ActionExecutor.HotkeyDetails>();
-        ActionExecutor.InputPanelHotkeyExecutionOverride = captured.Add;
+        var captured = new List<InputActions.HotkeyDetails>();
+        InputActions.InputPanelHotkeyExecutionOverride = captured.Add;
         try
         {
             string[] validInputs = ["Q", "7", "Ctrl+Shift+K"];
             foreach (string value in validInputs)
             {
-                Assert(ActionExecutor.InputPanelHotkeyExecutionOverride != null,
+                Assert(InputActions.InputPanelHotkeyExecutionOverride != null,
                     "Private hotkey fake seam must be installed before execution.");
-                ActionExecutor.ExecuteHotkey(value, privateInput: true);
+                InputActions.ExecuteHotkey(value, privateInput: true);
             }
 
             Equal(validInputs.Length, captured.Count,
@@ -810,9 +810,9 @@ internal static class Program
             string[] invalidInputs = ["", "Ctrl+Shift", "Ctrl+K,Ctrl+C", "Ctrl++A", "DefinitelyNotAKey"];
             foreach (string value in invalidInputs)
             {
-                Assert(ActionExecutor.InputPanelHotkeyExecutionOverride != null,
+                Assert(InputActions.InputPanelHotkeyExecutionOverride != null,
                     "Private hotkey fake seam must remain installed before invalid-input checks.");
-                ActionExecutor.ExecuteHotkey(value, privateInput: true);
+                InputActions.ExecuteHotkey(value, privateInput: true);
             }
 
             Equal(beforeInvalid, captured.Count,
@@ -821,7 +821,7 @@ internal static class Program
         finally
         {
             ActionExecutor.ResetTestSeams();
-            Assert(ActionExecutor.InputPanelHotkeyExecutionOverride == null,
+            Assert(InputActions.InputPanelHotkeyExecutionOverride == null,
                 "ResetTestSeams must clear the private hotkey execution override.");
             FlushAppLoggerQueue();
         }
@@ -872,7 +872,7 @@ internal static class Program
             modifiers: null)
             ?? throw new InvalidOperationException("ActionExecutor.ExecuteCore reflection seam is missing.");
 
-        ActionExecutor.InputPanelHotkeyExecutionOverride = _ =>
+        InputActions.InputPanelHotkeyExecutionOverride = _ =>
         {
             fakeCalls++;
             throw new InvalidOperationException(
@@ -883,7 +883,7 @@ internal static class Program
                 $"{exceptionSentinel} name={actionSentinel} parameter={Hotkey}");
         try
         {
-            Assert(ActionExecutor.InputPanelHotkeyExecutionOverride != null,
+            Assert(InputActions.InputPanelHotkeyExecutionOverride != null,
                 "Private hotkey fake seam must be installed before reflection execution.");
             bool failed = false;
             try { executeCore.Invoke(null, [action, context, null]); }
@@ -899,7 +899,7 @@ internal static class Program
         finally
         {
             ActionExecutor.ResetTestSeams();
-            Assert(ActionExecutor.InputPanelHotkeyExecutionOverride == null &&
+            Assert(InputActions.InputPanelHotkeyExecutionOverride == null &&
                    ActionExecutor.ActionExecutionOverride == null,
                 "ResetTestSeams must clear both exception-fixture overrides.");
             FlushAppLoggerQueue();
@@ -942,7 +942,7 @@ internal static class Program
     {
         Assert(InputPanelHotkey.TryNormalize(value, out string normalized),
             $"Hotkey '{value}' must normalize.");
-        var parsed = ActionExecutor.ParseHotkey(normalized);
+        var parsed = InputActions.ParseHotkey(normalized);
         Assert(parsed.Steps.Count == 1, $"Hotkey '{value}' must parse to exactly one step.");
         Assert(parsed.Steps[0].MainKey != 0, $"Hotkey '{value}' must parse a non-zero main key.");
         Assert(parsed.SequenceKeys.Count == 1, $"Hotkey '{value}' must parse to exactly one sequence key.");
