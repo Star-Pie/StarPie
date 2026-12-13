@@ -1741,7 +1741,13 @@ public partial class SettingsWindow : Window
 
 	[DllImport("user32.dll")]
 	[return: MarshalAs(UnmanagedType.Bool)]
-	private static extern bool SetForegroundWindow(nint hWnd);
+	private static extern bool ShowWindow(nint hWnd, int command);
+
+	[DllImport("user32.dll")]
+	private static extern bool IsIconic(nint hWnd);
+
+	[DllImport("user32.dll")]
+	private static extern bool IsWindowEnabled(nint hWnd);
 
 	public bool IsCurrentThemeDark()
 	{
@@ -3699,6 +3705,7 @@ public partial class SettingsWindow : Window
 			});
 			return;
 		}
+		nint previousForeground = WheelFocusSwitcher.GetForegroundWindowSafe();
 		CancelDeferredClose();
 		EnsureUiInitialized();
 		SwitchToTab(tabIndex >= 0 ? tabIndex : _lastSelectedTabIndex);
@@ -3713,20 +3720,31 @@ public partial class SettingsWindow : Window
 		{
 			base.WindowState = WindowState.Normal;
 		}
-		Activate();
-		Focus();
-		try
+		nint handle = new WindowInteropHelper(this).Handle;
+		if (handle == 0 || !CanActivateSettings(handle))
+			return;
+
+		// 静默启动时 WPF 的 Visibility 和 HWND 可能不同步。ShowWindow 返回的是操作前的可见性。
+		const int SW_SHOWNA = 8, SW_RESTORE = 9;
+		bool hidden = !WheelFocusSwitcher.IsWindowVisible(handle);
+		bool minimized = IsIconic(handle);
+		if (hidden || minimized)
+			ShowWindow(handle, minimized ? SW_RESTORE : SW_SHOWNA);
+
+		if (WheelFocusSwitcher.IsWindowVisible(handle) && !IsIconic(handle) && CanActivateSettings(handle))
 		{
-			nint handle = new WindowInteropHelper(this).Handle;
-			if (handle != IntPtr.Zero)
-			{
-				SetForegroundWindow(handle);
-			}
-		}
-		catch
-		{
+			Activate();
+			nint foreground = WheelFocusSwitcher.GetForegroundWindowSafe();
+			// 普通激活未生效才补一次；初始化期间切到其他窗口或弹出模态框时不要抢焦点。
+			if (foreground != handle && (foreground == previousForeground || foreground == 0) && CanActivateSettings(handle))
+				WindowTaskbarHelper.ActivateWindowConservative(handle);
+			if (WheelFocusSwitcher.GetForegroundWindowSafe() == handle)
+				Focus();
 		}
 	}
+
+	private bool CanActivateSettings(nint handle) => !App.IsExiting && !_resourcesReleased && !_isClosingForRelease &&
+		_deferredCloseTimer == null && IsEnabled && IsWindowEnabled(handle);
 
 	private void NavTab_Checked(object sender, RoutedEventArgs e)
 	{
