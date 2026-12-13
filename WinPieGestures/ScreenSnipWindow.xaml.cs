@@ -103,7 +103,7 @@ public partial class ScreenSnipWindow : Window
 	private void RefreshCaptureLanguage()
 	{
 		Title = I18n.T("ImageCaptureTitle");
-		GuideText.Text = _guideKey != null ? I18n.T(_guideKey) : _guide ?? I18n.T("ImageCaptureOcrGuide");
+		GuideText.Text = _guideKey != null ? I18n.T(_guideKey) : _guide ?? I18n.T("ImageCaptureGuide");
 		CancelText.Text = I18n.T("ImageCaptureCancel");
 		SelectionHint.Text = I18n.T("ImageCaptureHint");
 		if (IsLoaded) PositionGuide();

@@ -62,7 +62,7 @@
 
 ## 5. 能力门禁
 
-SDK 1.12 候选通过可选派生上下文 IImageCapturePluginContext / ITextResultPluginContext 提供有界 BGRA32 截图及主题文本结果窗口。旧 IPluginContext 与 OCR 专用接口不变。新文本结果服务分别在展示、复制、打开时检查 Ui / Clipboard / Process；打开仅接受显式 HTTP(S)，不会记录私密链接。完整契约和限制见 [图片工具 API](../plugin/docs/image-tools.md)。
+SDK 1.12 候选通过可选派生上下文 IImageCapturePluginContext / ITextResultPluginContext 提供有界 BGRA32 截图及主题文本结果窗口。旧 IPluginContext 属性保留；`CaptureAndRecognize()` 保留签名并标记废弃。新文本结果服务分别在展示、复制、打开时检查 Ui / Clipboard / Process；打开仅接受显式 HTTP(S)，不会记录私密链接。完整契约和限制见 [图片工具 API](../plugin/docs/image-tools.md)。
 
 SDK 1.13在上述接口上增加动态语言标题、可选增强服务广告及静态插件名称/说明翻译。扫码插件最低 apiVersion=1.12，检测到增强服务时使用动态标题，否则回退到已翻译的 ShowAsync 标题。SDK 1.11 缺少原始图片服务，仍拒绝扫码插件；新宿主继续接受旧 SDK 插件。主程序版本号与 SDK 程序集身份保持不变，兼容判断使用实际最低 API 次版本。
 
@@ -91,7 +91,7 @@ SDK 1.13在上述接口上增加动态语言标题、可选增强服务广告及
 
 - 社区进程插件通过目录中的 plugin.json 导入；官方 process 包核对完整 files 清单和 runtime 一致性，复制时保留自身私有依赖。assembly 继续使用旧完整性契约及宿主 SDK 去重规则。
 
-- 十二个基础动作由主程序直接实现。`StarPie-Official-Plugins` 只构建扩展插件，宿主不编译、复制或随包携带其 DLL。
+- 十一项基础动作由主程序直接实现，截屏识字是独立插件。`StarPie-Official-Plugins` 只构建扩展插件，宿主不编译、复制或随包携带其 DLL。
 - `程序目录\plugin\` 是社区候选扫描区：宿主只读、不创建、不删除；社区插件不能使用 `starpie.*` 保留 ID。
 - `%LOCALAPPDATA%\StarPie\plugin-data\` 是可写宿主区：安装包、官方/社区插件、登记表、健康状态与插件数据都在这里。
 - 官方和社区插件都只能通过 `Type="Plugin"` 与有效的 `PluginActionRef` 派发。官方身份用于来源、安装和保留 ID 判断，不提供顶层动作接管权限。
@@ -142,6 +142,12 @@ SDK 1.10 当前源码候选的文档已分为四层：
 ## 音效插件归属（beta.7）
 
 `starpie.plugin.sound` 是官方独立源码候选，订阅SDK1.10的交互事件，不借用旧同步轮盘接口。宿主不提供音效引擎、专用配置或专用编辑器，只保留通用事件/插件设置与未知配置数据。插件声明FileSystem用于旧配置读取、采样和明确的方案文件IO，初始化不发声，不自动改变启用/预加载偏好。插件未安装、禁用或加载失败时无音效兜底。
+
+## 截屏识字插件
+
+`starpie.plugin.ocr.recognize` 是正常后台插件动作，配置页命令 `configure` 不出现在新建动作列表。主程序不持有 OCR 引擎、识别接口配置或结果窗口。旧 SDK `ScreenCapture.CaptureAndRecognize()` 检查 `ScreenCapture` 后只入队，正常经过 `PluginHost` 激活、校验、租约和取消。旧 Shell 动词另需 `Process`，不允许以 Shell 权限绕过截图门禁。
+
+`Images.SelectRegionAsync` 仍提供有界 BGRA32 选区；OCR 插件使用它而非旧 OCR 接口，避免递归。网络识别与界面均归插件，配置只在用户保存时写入插件数据目录。旧配置详见[配置兼容](config-compatibility.md)。
 
 ## 快捷搜索插件
 

@@ -8,7 +8,6 @@ namespace WinPieGestures;
 /// <summary>只在读取旧数据及排除已退役的安装包时识别旧身份。插件清单不能扩展这张表。</summary>
 internal static class LegacyActionMigration
 {
-    internal const string OldOcrVerb = "StarPie.Builtin.ScreenOCR";
     private const string Prefix = "starpie.builtin.";
     private static readonly Dictionary<string, string> Retired = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -47,8 +46,12 @@ internal static class LegacyActionMigration
 
     internal static void Upgrade(AppConfig config, string? registryPath = null)
     {
-        if (config.NativeActionsMigrated) return;
-        var disabled = DisabledTypes(registryPath ?? PluginPaths.RegistryForMigration(config.Plugins?.PortableMode == true));
+        // OCR 独立迁移晚于第一轮原生动作回迁。即使标志已写入，仍应转换旧的 OCR 入口；
+        // 对已迁移的普通配置不读取登记表，也不重新应用旧模块禁用状态。
+        bool migrateNative = !config.NativeActionsMigrated;
+        HashSet<string>? disabled = null;
+        bool WasDisabled(string type) => (disabled ??= DisabledTypes(registryPath ??
+            PluginPaths.RegistryForMigration(config.Plugins?.PortableMode == true))).Contains(type);
         foreach (var profile in config.Profiles ?? [])
         {
             if (profile == null) continue;
@@ -75,15 +78,27 @@ internal static class LegacyActionMigration
         {
             if (item == null) return;
             VisitAll(item.SubActions);
-            string? type = NativeActionTypes.CanonicalType(item.Type);
+            bool ocr = LegacyOcrBinding.IsLegacyType(item.Type);
+            string? type = ocr ? "Ocr" : NativeActionTypes.CanonicalType(item.Type);
             if (item.Type == PluginApi.ActionTypeName && item.PluginActionRef is { IsValid: true } reference)
             {
                 if (!Retired.TryGetValue(reference.PluginId, out type) ||
                     !type.Equals(reference.ContributionId, StringComparison.OrdinalIgnoreCase)) return;
-                item.PluginActionRef = null;
             }
-            // 原生动作清单还含快捷键和文本；只处理曾经拆分的十二个模块，不能改写其他动作的扩展字段。
+            bool shellOcr = type == "ShellTool" && LegacyOcrBinding.IsShellVerb(NativeActionParameters.Value(item, type, false));
+            if (type == "Ocr" || shellOcr)
+            {
+                // 显式权限原本不支持 OCR 动词。无效或受限的旧绑定不能升级成可执行的截图操作。
+                bool blocked = WasDisabled("Ocr") || (shellOcr && (WasDisabled("ShellTool") ||
+                    !NativeActionParameters.TryGetMode(item, "ShellTool", out var mode) || mode != ProcessLaunchMode.Default));
+                LegacyOcrBinding.Bind(item);
+                if (blocked) Suspend(item, "Ocr");
+                return;
+            }
+            if (!migrateNative) return;
+            // 只处理曾经拆分的其余模块，不能改写其他动作的扩展字段。
             if (type == null || !Retired.ContainsValue(type)) return;
+            if (item.Type == PluginApi.ActionTypeName) item.PluginActionRef = null;
             // 旧动作面板优先写扩展字段。还原为主编辑器使用的字段，避免旧值覆盖日后的编辑。
             if (item.ExtensionData is { Count: > 0 } extra)
             {
@@ -99,15 +114,16 @@ internal static class LegacyActionMigration
             }
             if (string.Equals(item.Type?.Trim(), "TileRestore", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(item.Parameter))
                 item.Parameter = WindowTiler.RestoreParam;
-            if (type == "ShellTool" && item.Parameter == OldOcrVerb) item.Parameter = "builtin_ocr";
             item.Type = type;
-            if (disabled.Contains(type))
-            {
-                // None 沿用已有的显式禁用语义，防止应用轮盘回退到同方向的全局动作。
-                item.Extras ??= new();
-                item.Extras.TryAdd("SuspendedNativeType", JsonSerializer.SerializeToElement(type));
-                item.Type = "None";
-            }
+            if (WasDisabled(type)) Suspend(item, type);
+        }
+
+        static void Suspend(ActionItem item, string type)
+        {
+            // None 阻止应用专属轮盘误回退到同方向全局动作。
+            item.Extras ??= new();
+            item.Extras.TryAdd("SuspendedNativeType", JsonSerializer.SerializeToElement(type));
+            item.Type = "None";
         }
     }
 }

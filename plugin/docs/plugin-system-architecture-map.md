@@ -1255,7 +1255,7 @@ flowchart TB
 | `PluginHostActionInvoker.Launch()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将启动程序调用转到宿主 |
 | `PluginHostActionInvoker.OpenFolder()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将打开文件夹调用转到宿主 |
 | `ActionExecutor.ExecuteCore()` | `WinPieGestures/ActionExecutor.cs` | 队列与同步路径的共用分流入口 |
-| `NativeActionDispatcher.Dispatch()` | `WinPieGestures/NativeActions/NativeActionDispatcher.cs` | 分派十四种原生动作 |
+| `NativeActionDispatcher.Dispatch()` | `WinPieGestures/NativeActions/NativeActionDispatcher.cs` | 分派十三种原生动作 |
 | `InputActions.ExecuteHotkey()` | `WinPieGestures/NativeActions/InputActions.cs` | 执行快捷键模拟 |
 | `LaunchActions.ExecuteLaunch()` | `WinPieGestures/NativeActions/LaunchActions.cs` | 执行程序启动 |
 | `LaunchActions.ExecuteFolder()` | `WinPieGestures/NativeActions/LaunchActions.cs` | 执行文件夹打开 |

@@ -498,7 +498,7 @@ internal static class Program
 
         // Issue #264: Compact description badges (?) replace static inline descriptions by default while live readouts stay visible.
         var hintPairs = (List<(TextBlock Desc, Border Badge)>)typeof(SettingsWindow).GetField("_descriptionHintPairs", InstanceFlags)!.GetValue(settings)!;
-        Check(hintPairs.Count == 62, $"SettingsWindow registered all 62 static description hint pairs (actual {hintPairs.Count})");
+        Check(hintPairs.Count == 61 && settings.FindName("Tab3_OcrCardBorder") == null, $"SettingsWindow registered all 61 host description hint pairs without the retired OCR card (actual {hintPairs.Count})");
         var triggerSub = (TextBlock)settings.FindName("TriggerPageSubheader");
         var recorderDesc = (TextBlock)settings.FindName("TriggerRecorderDescText");
         var startupDesc = (TextBlock)settings.FindName("StartupDescText");

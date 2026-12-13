@@ -609,7 +609,7 @@ string iconKey = context.Icons.RegisterSvg(
 | `Commands` | 在 CMD、PowerShell、WSL 等终端执行命令 | `Process`，运行时强制检查 |
 | `Shell` | 执行资源管理器 Shell 动词 | `Process`，运行时强制检查 |
 | `Windows` | 平铺、置顶、透明度、跨屏、任务栏槽位 | `WindowControl`，运行时强制检查 |
-| `ScreenCapture` | 框选截屏和 OCR | `ScreenCapture`，运行时强制检查 |
+| `ScreenCapture` | 旧版兼容入口，转交可选的 OCR 插件；新代码使用 `IImageCapturePluginContext.Images` | `ScreenCapture`，运行时强制检查 |
 | `System` | 最小化、音量、锁屏、关机等系统预设 | `InputSimulation`，部分预设还应声明 `Process` |
 | `Notify` | 非阻塞通知 | 按实际行为声明 `Ui` |
 | `Log` | 插件独立日志 | 无 |

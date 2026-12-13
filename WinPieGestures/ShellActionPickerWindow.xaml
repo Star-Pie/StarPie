@@ -113,7 +113,7 @@
         </Border>
         <TextBlock Text="系统增强与右键工具库 (Shell &amp; System Tools)" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
       </StackPanel>
-      <TextBlock Text="自动嗅探与汇集系统常用增强扩展（压缩解压、路径复制、VS Code 打开、Git Bash、OCR 等），支持一键极速绑定。" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="38,4,0,0" />
+      <TextBlock Text="自动嗅探与汇集系统常用增强扩展（压缩解压、路径复制、VS Code 打开、Git Bash 等），支持一键极速绑定。" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="38,4,0,0" />
     </StackPanel>
 
     <!-- 搜索与分类导航栏 -->
@@ -129,7 +129,7 @@
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBox Name="SearchTextBox" Height="32" Padding="10,0" VerticalContentAlignment="Center" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}" FontSize="12" ToolTip="搜索工具名称、动词或提供方 (如: 7-Zip, 路径, Code, OCR...)" TextChanged="SearchTextBox_TextChanged" />
+        <TextBox Name="SearchTextBox" Height="32" Padding="10,0" VerticalContentAlignment="Center" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource InputBorderBrush}" FontSize="12" ToolTip="搜索工具名称、动词或提供方 (如: 7-Zip, 路径, Code...)" TextChanged="SearchTextBox_TextChanged" />
         <Button Name="ClearSearchBtn" Grid.Column="1" Content="✕" Width="28" Height="28" Margin="4,0,0,0" Style="{StaticResource ModernButtonStyle}" Padding="0" Click="ClearSearchBtn_Click" Visibility="Collapsed" />
       </Grid>
 
@@ -137,7 +137,7 @@
       <WrapPanel Grid.Row="1" VerticalAlignment="Center">
         <Button Name="CatAllBtn" Content="全部" Style="{StaticResource CategoryChipStyle}" Margin="0,0,6,0" Click="CatBtn_Click" Tag="All" />
         <Button Name="CatCompressBtn" Content="📦 压缩与解压" Style="{StaticResource CategoryChipStyle}" Margin="0,0,6,0" Click="CatBtn_Click" Tag="Compress" />
-        <Button Name="CatSystemBtn" Content="🛡️ 系统原生/OCR" Style="{StaticResource CategoryChipStyle}" Margin="0,0,6,0" Click="CatBtn_Click" Tag="System" />
+        <Button Name="CatSystemBtn" Content="🛡️ 系统原生" Style="{StaticResource CategoryChipStyle}" Margin="0,0,6,0" Click="CatBtn_Click" Tag="System" />
         <Button Name="CatDevBtn" Content="💻 开发与办公" Style="{StaticResource CategoryChipStyle}" Margin="0,0,6,0" Click="CatBtn_Click" Tag="Developer" />
       </WrapPanel>
     </Grid>

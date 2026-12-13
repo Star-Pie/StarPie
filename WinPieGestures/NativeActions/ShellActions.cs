@@ -55,14 +55,6 @@ internal static class ShellActions
 				}
 				break;
 			}
-			case LegacyActionMigration.OldOcrVerb:
-			case "builtin_ocr":
-			case "Ocr":
-			case "ScreenOcr":
-			{
-				OcrManager.StartCaptureAndRecognize();
-				break;
-			}
 			case "Windows.RunAs":
 			case "run_as_admin":
 			{

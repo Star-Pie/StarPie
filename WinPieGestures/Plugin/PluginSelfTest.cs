@@ -1767,7 +1767,9 @@ internal static class PluginSelfTest
                 return I18n.TF("PluginsHiddenActionContractInvalid", hidden.FullId);
             }
         }
-        foreach (var native in new[] { "Launch", "Command", "System", "Folder", "Ocr", "WebUrl", "ShellTool",
+        if (ActionTypeCatalog.BuildLocalizedActionTypes().Any(a => a.Tag is "Ocr" or "ScreenOcr"))
+            return "OCR 不应以原生动作重复出现在类型下拉中。";
+        foreach (var native in new[] { "Launch", "Command", "System", "Folder", "WebUrl", "ShellTool",
             "Tile", "MoveMonitor", "SwitchWindow", "ToggleTopmost", "WindowOpacity" })
         {
             var stale = new ActionItem { Type = native, PluginActionRef = new PluginActionRef { PluginId = pluginId, ContributionId = "stale" } };
@@ -2191,7 +2193,8 @@ internal static class PluginSelfTest
         //    - 语法非法时仅展示红色错误，橙色留空警告保持 Collapsed；
         //    - 动态编辑流转（missing -> valid -> illegal -> valid）即时且严格一致。
         string? panelUiStateMachineError = null;
-        RunOnSta(() =>
+        // 真实映射插件仍检查自己的声明。其他插件使用同一校验链的隔离必填字段，不能假定它们有 keypadLayer。
+        using (var keyMapProbe = EnsureKeyMapProbe(pluginId)) RunOnSta(() =>
         {
             var hintBlock = new System.Windows.Controls.TextBlock();
             var valBlock = new System.Windows.Controls.TextBlock();
@@ -2520,38 +2523,56 @@ internal static class PluginSelfTest
                 return "[3h] 拿不到插件上下文 —— 上一段应当已经把它启用。";
             }
 
-            ParameterField firstField = declaredPage.Fields[0];
-            string probeValue = "selftest-" + Guid.NewGuid().ToString("N");
-
-            page.Target.Write(firstField.Key, probeValue);
-            PluginSettingsPageService.Persist(page);
-
-            if (!string.Equals(cardInstance.Settings.Get(firstField.Key), probeValue, StringComparison.Ordinal))
+            if (declaredPage.Fields.Count == 0)
             {
-                return "[3h] 宿主写进参数页的值没落到插件的 settings.json（或写到了别的键上）。";
+                // 纯命令页也要验证实际可用性和代际隔离，绝不调用实际动作。
+                if (page.Commands.Count == 0 || page.Commands.Count != declaredPage.ActionIds.Count)
+                    return "[3h] 纯命令设置页缺失已声明的按钮。";
+                foreach (var command in page.Commands)
+                {
+                    var bound = PluginSettingsPageService.CreateCommand(pluginId, command.ShortId, page.Generation);
+                    if (string.IsNullOrWhiteSpace(command.Label) || bound?.Type != PluginApi.ActionTypeName ||
+                        bound.PluginActionRef?.FullId != $"{pluginId}.{command.ShortId}" ||
+                        PluginSettingsPageService.CreateCommand(pluginId, command.ShortId, page.Generation - 1) != null)
+                        return "[3h] 命令绑定、标签或实例代际检查失败。";
+                }
+                line($"    纯命令设置页：{page.Commands.Count} 个按钮均可绑定，旧代际已拒绝 ✓");
             }
-            if (!string.Equals(pluginContext.SettingsPage.GetValue(firstField.Key), probeValue, StringComparison.Ordinal))
+            else
             {
-                return "[3h] 插件一侧 SettingsPage.GetValue 读回来的不是宿主写进去的那个值 —— 接缝断了。";
-            }
+                ParameterField firstField = declaredPage.Fields[0];
+                string probeValue = "selftest-" + Guid.NewGuid().ToString("N");
 
-            // 清空 → 键被删 → 读回声明的默认值。「清空即未填写」这条语义要是变成「清空即写入空串」，
-            // 插件读到的就是 ""，解析成 0，于是一颗直径 0 的球会在下一次显示时消失。
-            page.Target.Write(firstField.Key, "");
-            PluginSettingsPageService.Persist(page);
+                page.Target.Write(firstField.Key, probeValue);
+                PluginSettingsPageService.Persist(page);
 
-            if (cardInstance.Settings.Get(firstField.Key) != null)
-            {
-                return "[3h] 清空字段后配置里仍留着这个键 —— 「未填写」在配置里就有了两种表示。";
+                if (!string.Equals(cardInstance.Settings.Get(firstField.Key), probeValue, StringComparison.Ordinal))
+                {
+                    return "[3h] 宿主写进参数页的值没落到插件的 settings.json（或写到了别的键上）。";
+                }
+                if (!string.Equals(pluginContext.SettingsPage.GetValue(firstField.Key), probeValue, StringComparison.Ordinal))
+                {
+                    return "[3h] 插件一侧 SettingsPage.GetValue 读回来的不是宿主写进去的那个值 —— 接缝断了。";
+                }
+
+                // 清空 → 键被删 → 读回声明的默认值。「清空即未填写」这条语义要是变成「清空即写入空串」，
+                // 插件读到的就是 ""，解析成 0，于是一颗直径 0 的球会在下一次显示时消失。
+                page.Target.Write(firstField.Key, "");
+                PluginSettingsPageService.Persist(page);
+
+                if (cardInstance.Settings.Get(firstField.Key) != null)
+                {
+                    return "[3h] 清空字段后配置里仍留着这个键 —— 「未填写」在配置里就有了两种表示。";
+                }
+                string? afterClear = pluginContext.SettingsPage.GetValue(firstField.Key);
+                string expectedDefault = firstField.DefaultValue ?? "";
+                if (!string.Equals(afterClear ?? "", expectedDefault, StringComparison.Ordinal))
+                {
+                    return $"[3h] 清空后插件读回「{afterClear ?? "(null)"}」，声明的默认值是「{expectedDefault}」—— 回落没生效，" +
+                           "插件会把自己的默认值写第二遍。";
+                }
+                line("    读写往返：宿主写→插件读同值；清空→键被删→读回声明的默认值 ✓");
             }
-            string? afterClear = pluginContext.SettingsPage.GetValue(firstField.Key);
-            string expectedDefault = firstField.DefaultValue ?? "";
-            if (!string.Equals(afterClear ?? "", expectedDefault, StringComparison.Ordinal))
-            {
-                return $"[3h] 清空后插件读回「{afterClear ?? "(null)"}」，声明的默认值是「{expectedDefault}」—— 回落没生效，" +
-                       "插件会把自己的默认值写第二遍。";
-            }
-            line("    读写往返：宿主写→插件读同值；清空→键被删→读回声明的默认值 ✓");
 
             // ⑤ 契约边界：一个插件一页，重复注册当场拒绝。放到提交时才判的话，
             //    前一次声明已经被覆盖，插件作者只会看到「我写的页没出现」而看不到原因。
@@ -2641,6 +2662,22 @@ internal static class PluginSelfTest
         }
 
         return null;
+    }
+
+    private static IDisposable? EnsureKeyMapProbe(string pluginId)
+    {
+        const string shortId = "keypadLayer";
+        string fullId = $"{pluginId}.{shortId}";
+        if (PluginHost.TryGetAction(fullId, out _)) return null;
+        var session = PluginHost.Catalog.BeginSession(pluginId);
+        session.StageAction(new PluginActionRegistration
+        {
+            PluginId = pluginId, ShortId = shortId, FullId = fullId, ShowInActionPicker = false,
+            Contribution = new FailureKindProbeContribution(),
+            Parameters = [new ParameterField { Key = "keyMap", Type = ParameterFieldType.KeyMap, Required = true }],
+        });
+        if (!session.Commit(out var error)) throw new InvalidOperationException(error);
+        return new RegistrationToken(() => PluginHost.Catalog.RemoveAction(fullId));
     }
 
     private sealed class FailureKindProbeContribution : IActionContribution

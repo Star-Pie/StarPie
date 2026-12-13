@@ -27,11 +27,10 @@ public static partial class I18n
         add("SettingsSearchBindingWords", "应用绑定 进程 组件识别 生效条件", "應用程式繫結 處理程序 元件辨識 生效條件", "bind application process component identification conditions", "アプリの割り当て プロセス コンポーネント識別 条件");
         add("SettingsSearchDisplayWords", "全部常驻 常驻展开 逐级展开 多级轮盘 固定圈", "全部常駐 常駐展開 逐級展開 多層輪盤 固定圈", "always visible all resident progressive expand fixed rings multi level", "常時表示 段階展開 多階層 固定リング");
         add("SettingsSearchStartupWords", "Windows 开机启动 自动启动 登录启动", "Windows 開機啟動 自動啟動 登入啟動", "startup autostart boot login launch", "自動起動 スタートアップ ログイン起動");
-        add("SettingsSearchOcrWords", "OCR 文字识别 屏幕识别", "OCR 文字辨識 螢幕辨識", "OCR text recognition screen capture", "OCR 文字認識 画面キャプチャ");
         add("SettingsSearchBackupWords", "备份 恢复 导入配置 导出配置", "備份 還原 匯入設定 匯出設定", "backup restore import export config", "バックアップ 復元 設定のインポート エクスポート");
         add("SettingsSearchUpdateWords", "检查更新 新版本 升级", "檢查更新 新版本 升級", "check updates version upgrade", "アップデート 更新確認 新しいバージョン");
         add("SettingsSearchDownloadSourceWords", "软件更新 更新源 下载源 镜像 AtomGit GitHub 延迟 测速", "軟體更新 更新來源 下載來源 鏡像 AtomGit GitHub 延遲 測速", "update download source mirror AtomGit GitHub latency", "更新のダウンロード ミラー AtomGit GitHub 遅延");
-        add("SettingsSearchMarketplaceWords", "插件商店 安装插件 下载插件 官方插件", "外掛商店 安裝外掛 下載外掛 官方外掛", "plugin store install download official extensions", "プラグインストア インストール ダウンロード 公式");
+        add("SettingsSearchMarketplaceWords", "插件商店 安装插件 下载插件 官方插件 OCR 截屏识字", "外掛商店 安裝外掛 下載外掛 官方外掛 OCR 截圖識字", "plugin store install download official extensions OCR text recognition", "プラグインストア インストール ダウンロード 公式 OCR 文字認識");
         add("SettingsSearchPluginSortWords", "热度 下载量 分类 更新时间 发布日期", "熱門度 下載量 分類 更新時間 發布日期", "popularity downloads category updated published", "人気 ダウンロード数 カテゴリ 更新日時 公開日");
         add("SettingsSearchInstalledWords", "插件管理 卸载插件 禁用插件 已安装", "外掛管理 解除安裝 停用外掛 已安裝", "manage plugins uninstall disable installed extensions", "プラグイン管理 アンインストール 無効化");
     }
