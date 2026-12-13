@@ -36,7 +36,12 @@
 - 普通插件动作保存为 `ActionItem.Type = "Plugin"` 与 `PluginActionRef`，参数保存在 `ExtensionData`。
 - 类型下拉刷新、语言切换和普通属性通知不得清空 `PluginActionRef` 或参数。
 - `SelectedPluginActionFullId` 忽略 UI 绑定产生的空值写入；真正选择新动作时才替换引用。
-- 官方类型认领的历史裸字段只通过 `ActionParameterProjection` 的白名单投影，不复制外观字段。
+- `LegacyActionMigration` 在配置健康检查、单方案导入和旧动作面板导入时识别固定的十二组旧模块与贡献点。只处理匹配的绑定；`OpenFolder`、`Url`、`TileRestore` 归一为原生动作，保留位置、名称、图标、子树和未知扩展字段。表单及迁移用 `ActionParameterProjection` 生成字典；执行时 `NativeActionParameters` 按需读取，保留字段覆盖顺序，包括已保存的空串和 `false`。
+- `Ocr`、`ScreenOcr`、`starpie.builtin.ocr.ocr` 及旧 `ShellTool` 的 OCR 动词转换为 `Type="Plugin"`、`PluginActionRef={PluginId:"starpie.plugin.ocr", ContributionId:"recognize"}`。此转换不受上一轮 `NativeActionsMigrated` 标志限制，重复读取不会重新迁移。已明确停用的旧绑定保持 `None`；新插件未安装或被停用时保留引用，不自动安装、启用或回退。
+- 主程序不再定义 `OcrSettings`。旧 `OcrConfig` 通过 `AppConfig.Extras` 原样往返，不会复制到插件参数中。旧文件可能含明文密钥，备份或分享前需检查。通过插件设置手动选择旧 JSON，仅导入非密钥偏好，重新确认端点、密钥和浏览器搜索设置后保存。
+- `Hotkey`、`Text` 和别名 `String` 不参与旧插件迁移。轮盘快捷键兼容 `ExtensionData["hotkey"]`；私有面板快捷键仅取 `Parameter` 并保留单组组合键校验。文本始终直接读取 `Parameter`，不裁剪或拒绝纯空白内容。空快捷键槽位仍不执行。
+- 新配置标记 `NativeActionsMigrated=true`。旧配置在第一次转换时读取对应宿主区的登记表和 `retired-builtins.v1.json` 禁用偏好，不加载插件；已停用模块的槽位转为 `None`，原类型保存在 `SuspendedNativeType`，用户可以重新选择动作。已迁移配置不重复应用旧偏好。配置迁移本身只读；[启动清理](plugin-system.md#升级时清理旧官方动作包)另行存档后才注销旧包，保证未打开的方案及后续导入仍遵守原禁用状态。存档不可读时保守停用受影响的旧动作。
+- `registry.json` 的 `claimedTypes` 被忽略，并在下一次正常保存时自然消失。如需回退到依赖该字段的版本，升级前应备份配置和完整的 `plugin-data`（包括旧安装包），回退时一并恢复。
 - 同一设置有多个来源时：动作参数 > 插件级设置 > 插件默认。
 
 ## 插件参数
@@ -103,7 +108,7 @@ LongPressDelayMs 缺失时保留450ms默认值，显式0作为合法值往返保
 
 ### 启动程序的显示器偏好
 
-`ActionItem.LaunchOnCursorMonitor` 为可选布尔值，缺省和显式 `false` 均使用原来的启动与窗口切换行为。它属于单个动作，随方案、图层和子动作的克隆保留。旧式 `Launch` 与官方 `starpie.builtin.launch.launch` 贡献使用相同字段，其他贡献不消费它。显示器名称属于单次触发的临时状态，不写入配置。
+`ActionItem.LaunchOnCursorMonitor` 为可选布尔值，缺省和显式 `false` 均使用原来的启动与窗口切换行为。它属于单个动作，随方案、图层和子动作的克隆保留。旧官方启动引用在导入时还原为 `Launch`，只有该原生动作消费显示器快照，插件调用不继承此值。显示器名称属于单次触发的临时状态，不写入配置。
 
 ## 每个轮盘层的菜单深度
 

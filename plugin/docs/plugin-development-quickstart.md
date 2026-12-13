@@ -216,8 +216,7 @@ system.*
 builtin.*
 ```
 
-社区插件也不要填写 `claimedTypes`。它只用于官方插件接管已经发布过的历史
-`ActionItem.Type`，不是普通插件的扩展方式。
+不要填写 `claimedTypes` 或程序集认领键。宿主不会根据插件元数据改变内置动作路由。
 
 ---
 
@@ -610,7 +609,7 @@ string iconKey = context.Icons.RegisterSvg(
 | `Commands` | 在 CMD、PowerShell、WSL 等终端执行命令 | `Process`，运行时强制检查 |
 | `Shell` | 执行资源管理器 Shell 动词 | `Process`，运行时强制检查 |
 | `Windows` | 平铺、置顶、透明度、跨屏、任务栏槽位 | `WindowControl`，运行时强制检查 |
-| `ScreenCapture` | 框选截屏和 OCR | `ScreenCapture`，运行时强制检查 |
+| `ScreenCapture` | 旧版兼容入口，转交可选的 OCR 插件；新代码使用 `IImageCapturePluginContext.Images` | `ScreenCapture`，运行时强制检查 |
 | `System` | 最小化、音量、锁屏、关机等系统预设 | `InputSimulation`，部分预设还应声明 `Process` |
 | `Notify` | 非阻塞通知 | 按实际行为声明 `Ui` |
 | `Log` | 插件独立日志 | 无 |
@@ -858,11 +857,7 @@ return ActionResult.Fail("用户可以直接理解并处理的失败原因");
 - 通过 `StarPie-Official-Plugins` catalog 手动安装；
 - 使用官方保留 ID；
 - 安装时写入 `official=true`；
-- 可为迁移历史配置声明 `claimedTypes`。
-
-即使你在社区插件的 manifest 中写入 `starpie.*` ID 或 `claimedTypes`，宿主也不会因此把它视为官方插件。
-
-后续新增功能，无论由官方还是社区开发，默认都应注册普通 `Plugin` 动作。类型认领只用于接管已经发布过的历史 `ActionItem.Type`。
+- 使用与社区插件相同的 `Plugin` 动作模型。官方身份由安装来源决定，不能通过清单自授，也不赋予插件接管内置动作的权限。
 
 ---
 

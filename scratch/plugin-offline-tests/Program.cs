@@ -61,8 +61,8 @@ internal static class Program
         {
             Check(!File.Exists(PluginPaths.OfficialCatalogCacheFile), "fresh machine");
             var seed = OfficialPluginClient.LoadBundledCatalog();
-            Check(seed.SchemaVersion == 2 && seed.Modules.Count == 19, "reviewed release catalog");
-            Check(OfficialPluginClient.GetTrustedOfflineModules().Any(m => m.Id == "starpie.builtin.folder"), "core package trust data");
+            Check(seed.SchemaVersion == 2 && seed.Modules.Count == 7 && seed.Modules.All(m => !LegacyActionMigration.IsRetired(m.Id)), "reviewed release catalog");
+            Check(OfficialPluginClient.GetTrustedOfflineModules().Any(m => m.Id == "starpie.plugin.keypadlayer"), "active package trust data");
         });
         string package = CreatePackage("valid", "1.0.0", archive => { });
         var module = ModuleFor(package);
@@ -169,7 +169,7 @@ internal static class Program
             {
                 File.Delete(PluginPaths.OfficialCatalogCacheFile);
                 using var prepared = OfficialPluginClient.PrepareOfflinePackage(args[0]);
-                Check(prepared.Scan.Accepted && prepared.Module.Id == "starpie.builtin.folder", "bundled seed matches actual published spkg");
+                Check(prepared.Scan.Accepted && prepared.Module.Id == "starpie.plugin.keypadlayer", "bundled seed matches actual published spkg");
             });
         }
         Check(_requests == 0, "all offline operations performed zero HTTP requests");

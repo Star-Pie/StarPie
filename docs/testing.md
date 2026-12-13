@@ -131,6 +131,28 @@ git diff -- .\tests\i18n_baseline.json
 
 当前双仓库候选指纹、准确命令/退出码、独立复核与实机验收清单见[音效迁移验收记录](plans/beta7-sound-plugin-verification.md)。日志及编译产物保留在被忽略的 `scratch/beta7-verification/`，不作为产品或源码提交。
 
+## 原生动作与插件分流回归
+
+使用本轮时间戳候选的绝对路径作为 `$candidate`，下列探针不执行真实系统动作：
+
+```powershell
+dotnet run --project scratch/native-action-tests/NativeActions.csproj -c Release "-p:StarPieCandidateDir=$candidate"
+dotnet run --project scratch/t6-launch-tests/LaunchPlacementTests.csproj -c Release "-p:StarPieCandidateDir=$candidate"
+dotnet run --project scratch/catalog-tests/test_catalog.csproj -c Release "-p:StarPieCandidateDir=$candidate"
+dotnet run --project scratch/input-panel-tests/InputPanelTests.csproj -c Release "-p:StarPieCandidateDir=$candidate" -- "$candidate"
+$dll = Join-Path $candidate 'StarPie.dll'
+$hash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
+$fixture = Join-Path $PWD ('scratch/macro-input-tests/bin/fixture-' + [guid]::NewGuid().ToString('N'))
+dotnet run --project scratch/macro-input-tests/MacroInputTests.csproj -c Release "-p:StarPieCandidateDir=$candidate" -- "$dll" $hash "$fixture"
+```
+
+- 回归覆盖十三种原生动作的轮盘和面板队列分流、十一项回迁动作的可见性、模拟输入与 SDK 服务直连、旧引用与别名、隐藏槽位、明确禁用、启动权限、显示器快照、SDK 废弃签名和登记表往返。配合 `--plugin-selftest <独立测试插件 DLL> --skip-invoke` 检查普通插件。
+- `catalog-tests` 模拟名单外的 `starpie.builtin.*`，验证目录与缓存过滤、安装和清单拦截、启动扫描排除，保留新版 OCR 与相近但不同的前缀。`native-action-tests` 验证名单外的绑定、登记及文件不被迁移或删除。
+- `native-action-tests` 还会在独立的 `fixtures` 下创建十二个不可加载的模拟旧包。覆盖在线和离线来源、旧版与新版清单、外部路径和重复登记、哈希不符、私有文件与新版 OCR 保留、文件占用、存档损坏或写入失败、注销中断重试、再次导入和重复启动。不得将探针指向真实插件目录。
+- OCR：在独立插件仓库运行 `dotnet run --project tests/starpie.plugin.ocr/Ocr.Tests.csproj -c Release`，并对该候选 DLL 运行主程序 `--plugin-selftest <OCR DLL> --skip-invoke`。检查命令页、代际和普通插件入口，不执行真实识别。主仓库原生动作探针另验证旧配置、禁用、插件缺失、SDK 转发与保留的截图门禁。
+- `scratch/test_onboarding.ps1` 和 `scratch/onboarding-download-tests/run.ps1` 是旧安装引导的历史探针，只接受 `-LegacyStarPieCandidateDir` 指定的回迁前版本，不作为当前候选通过证据。
+- 人工检查：无插件、关闭插件系统、旧版升级三种环境。确认设置不再提示安装，轮盘、子动作、手势、动作面板的编辑与执行正常，禁用项不会恢复，宏等普通插件仍能独立启停。真实启动、OCR、窗口操作与视觉效果由用户验收。
+
 ## 进程运行时审查回归
 
 `scratch/process-runtime-review-tests/test_process_runtime.csproj` 必须传入明确的 `CandidateDirectory`，引用该目录中的宿主与 SDK；启动时验证宿主副本哈希，避免嵌套旧产物污染引用。

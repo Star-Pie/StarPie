@@ -326,6 +326,8 @@ public static class ConfigManager
 			profile.SyncActiveLayerFromRootProperties();
 		}
 
+		// 先完成旧版 Tile → Launch 自愈，避免绕过 Launch 的历史禁用偏好。
+		LegacyActionMigration.Upgrade(currentConfig);
 		CleanLegacyActionBase64(currentConfig);
 		EnsureTriggerHealth(currentConfig);
 	}
@@ -588,6 +590,7 @@ public static class ConfigManager
 	{
 		AppConfig obj = new AppConfig
 		{
+			NativeActionsMigrated = true,
 			DragThreshold = 25.0,
 			Plugins = new PluginsPreference { PreloadOnStartup = true }
 		};

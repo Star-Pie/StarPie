@@ -160,7 +160,7 @@ internal static partial class Program
         bool current = true; int checkedAtDispatch = 0;
         var context = new ActionExecutionContext((nint)123, 456, "fixture", () => { checkedAtDispatch++; return current; });
         typeof(ActionExecutor).GetMethod("ExecuteCore", BindingFlags.Static | BindingFlags.NonPublic)!
-            .Invoke(null, [new ActionItem { Type = "ActionPanel", Parameter = "example" }, context]);
+            .Invoke(null, [new ActionItem { Type = "ActionPanel", Parameter = "example" }, context, null]);
         Check(checkedAtDispatch == 0, "panel validity is deferred until the dispatcher runs");
         current = false;
         var frame = new System.Windows.Threading.DispatcherFrame();

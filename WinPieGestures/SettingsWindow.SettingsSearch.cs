@@ -58,8 +58,6 @@ public partial class SettingsWindow
         new(3, "LanguageTitle", LanguageComboBox),
         new(3, "UiFontTitle", UiFontTitle),
         new(3, "StartupTitle", StartupTitleText, "SettingsSearchStartupWords"),
-        new(3, "OcrCardTitle", OcrCardTitleText, "SettingsSearchOcrWords", "ConfigModeProRadio",
-            () => RevealSearchAdvancedPanel(Tab3_OcrCardBorder)),
         new(3, "MemoryTitle", MemoryOptTitleText),
         new(3, "BackupTitle", BackupTitleText, "SettingsSearchBackupWords"),
         new(3, "LogsTitle", LogsTitleText, null, "ConfigModeProRadio",

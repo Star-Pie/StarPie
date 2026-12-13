@@ -7,7 +7,7 @@ using StarPie.Plugin;
 
 namespace WinPieGestures.Plugins;
 
-/// <summary>为认领动作渲染未被旧手写面板承载的声明字段；不识别任何插件私有键。</summary>
+/// <summary>渲染原生动作的附加字段和普通插件的参数。</summary>
 public sealed class ContributedActionParameterPanel : StackPanel
 {
     private readonly PluginParameterForm _form;
@@ -118,8 +118,12 @@ public sealed class ContributedActionParameterPanel : StackPanel
                 BuildRegisteredFields(pluginRegistration, true);
                 return;
             }
-            if (PluginHost.TryGetClaimedEditorRegistration(_item.Type, out PluginActionRegistration registration))
-                BuildRegisteredFields(registration);
+            var fields = NativeActionFields.Extra(_item.Type);
+            if (fields.Count == 0) return;
+            _form.Build(fields, null);
+            SetValue(UsesLegacyStandardUserProperty, false);
+            SetValue(HasFieldsProperty, !_form.IsEmpty);
+            Visibility = _form.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
         }
         finally { _building = false; }
     }

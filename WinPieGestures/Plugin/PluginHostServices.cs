@@ -10,13 +10,6 @@ using StarPie.Plugin;
 
 namespace WinPieGestures.Plugins;
 
-/// <summary>托盘气泡的注入点。由宿主 UI 层设置，插件侧永远见不到具体实现。</summary>
-internal static class PluginNotificationHub
-{
-    /// <summary>参数为 (标题, 内容)。为 null 时通知降级为写日志。</summary>
-    public static Action<string, string>? Sink;
-}
-
 /// <summary>非侵入式通知。宿主没有可用托盘时<b>静默降级为日志</b>，绝不弹 MessageBox（会阻塞动作线程）。</summary>
 internal sealed class PluginNotificationService : INotificationService
 {
@@ -28,7 +21,7 @@ internal sealed class PluginNotificationService : INotificationService
     {
         try
         {
-            Action<string, string>? sink = PluginNotificationHub.Sink;
+            Action<string, string>? sink = ActionNotifications.Sink;
             if (sink != null)
             {
                 sink(title ?? "", message ?? "");
@@ -172,7 +165,7 @@ internal sealed class PluginDispatcherFacade : IDispatcherFacade
 /// <summary>
 /// 宿主已验证的动作能力实现。
 /// <para>
-/// 这里<b>刻意不重新实现</b>任何输入模拟逻辑，而是直接复用 <see cref="ActionExecutor"/> 里
+/// 这里<b>刻意不重新实现</b>任何输入模拟逻辑，而是直接复用宿主原生模块里
 /// 已经踩过坑的那几条路径：硬件扫描码映射、修饰键 10~15ms 时延保持、扩展键标志、
 /// Unicode 字符流注入、Shell 令牌降权。插件自己写一遍不仅会踩同样的坑，
 /// 还可能因为与主程序的全局钩子互相干扰而进入死循环。
@@ -193,20 +186,19 @@ internal sealed class PluginHostActionInvoker : IHostActionInvoker
     public bool SendHotkey(string hotkey)
     {
         if (string.IsNullOrWhiteSpace(hotkey)) return false;
-        return Guard(nameof(SendHotkey), () => ActionExecutor.ExecuteHotkey(hotkey));
+        return Guard(nameof(SendHotkey), () => InputActions.ExecuteHotkey(hotkey));
     }
 
     public bool SendText(string text)
     {
         if (string.IsNullOrEmpty(text)) return false;
-        return Guard(nameof(SendText), () => ActionExecutor.SendTextInput(text));
+        return Guard(nameof(SendText), () => InputActions.SendTextInput(text));
     }
 
     public bool Launch(string path, string arguments = "", bool runAsStandardUser = false)
     {
         if (string.IsNullOrWhiteSpace(path)) return false;
-        return Guard(nameof(Launch), () => ActionExecutor.ExecuteLaunch(path, arguments ?? "", runAsStandardUser,
-            targetMonitor: LaunchMonitorPlacement.TakeForPlugin(_pluginId)));
+        return Guard(nameof(Launch), () => LaunchActions.ExecuteLaunch(path, arguments ?? "", runAsStandardUser));
     }
 
     public bool LaunchWithMode(string path, ProcessLaunchMode mode, string arguments = "")
@@ -214,26 +206,25 @@ internal sealed class PluginHostActionInvoker : IHostActionInvoker
         if ((_capabilities & PluginCapability.Process) != PluginCapability.Process)
             throw new PluginCapabilityDeniedException(PluginCapability.Process, nameof(LaunchWithMode), _pluginId);
         if (string.IsNullOrWhiteSpace(path)) return false;
-        return Guard(nameof(LaunchWithMode), () => ActionExecutor.ExecuteLaunchWithMode(path, arguments ?? "", mode,
-            targetMonitor: LaunchMonitorPlacement.TakeForPlugin(_pluginId)));
+        return Guard(nameof(LaunchWithMode), () => LaunchActions.ExecuteLaunchWithMode(path, arguments ?? "", mode));
     }
 
     public bool OpenFolder(string folderPath)
     {
         if (string.IsNullOrWhiteSpace(folderPath)) return false;
-        return Guard(nameof(OpenFolder), () => ActionExecutor.ExecuteFolder(folderPath));
+        return Guard(nameof(OpenFolder), () => LaunchActions.ExecuteFolder(folderPath));
     }
 
     public bool OpenUrl(string url, string browserChoice = "Default", string? customBrowserPath = null)
     {
         if (string.IsNullOrWhiteSpace(url)) return false;
-        return Guard(nameof(OpenUrl), () => ActionExecutor.ExecuteWebUrl(url, browserChoice, customBrowserPath));
+        return Guard(nameof(OpenUrl), () => LaunchActions.ExecuteWebUrl(url, browserChoice, customBrowserPath));
     }
 
     public bool SetClipboardText(string text)
     {
         if (text == null) return false;
-        return Guard(nameof(SetClipboardText), () => ActionExecutor.SafeSetClipboardText(text));
+        return Guard(nameof(SetClipboardText), () => ClipboardActions.SafeSetClipboardText(text));
     }
 
     public string? GetClipboardText()
@@ -376,32 +367,14 @@ internal sealed class PluginCommandService : PluginGatedService, IHostCommandSer
     {
     }
 
-    /// <summary>
-    /// 终端标识与其词条键。<b>顺序即宿主动作编辑器里的下拉顺序</b>（可见项在前、隐藏变体在后）。
-    /// <para>
-    /// 这是终端清单的<b>唯一来源</b>：外移后的「运行命令」动作（<c>CommandAction</c>）直接
-    /// 从 <see cref="Terminals"/> 取这份清单，不在插件里另抄一份 —— 所以不存在
-    /// 「宿主改了下拉、插件没跟上」这种漂移，切换语言时也是两边同时变。
-    /// </para>
-    /// </summary>
-    private static readonly (string Id, string TextKey)[] TerminalCatalog =
-    {
-        ("cmd", "TerminalCmd"),
-        ("powershell", "TerminalPowerShell"),
-        ("wsl", "TerminalWsl"),
-        ("cmd_hidden", "TerminalCmdHidden"),
-        ("powershell_hidden", "TerminalPowerShellHidden"),
-        ("wsl_hidden", "TerminalWslHidden"),
-    };
-
     public IReadOnlyList<CommandTerminalOption> Terminals
     {
         get
         {
             // 每次访问都重新取词条：I18n 的当前语言可以在运行时切换，缓存住的话
             // 用户切到英文之后下拉里还是中文。这里只有 6 项，重算的代价可以忽略。
-            var list = new List<CommandTerminalOption>(TerminalCatalog.Length);
-            foreach ((string id, string textKey) in TerminalCatalog)
+            var list = new List<CommandTerminalOption>(NativeActionFields.Terminals.Length);
+            foreach ((string id, string textKey) in NativeActionFields.Terminals)
             {
                 list.Add(new CommandTerminalOption { Id = id, DisplayName = I18n.T(textKey) });
             }
@@ -413,7 +386,7 @@ internal sealed class PluginCommandService : PluginGatedService, IHostCommandSer
     {
         RequireCapability();
         if (string.IsNullOrWhiteSpace(command)) return false;
-        return Guard(nameof(RunWithMode), () => ActionExecutor.ExecuteCommandWithMode(command, mode, terminal ?? "cmd"));
+        return Guard(nameof(RunWithMode), () => LaunchActions.ExecuteCommandWithMode(command, mode, terminal ?? "cmd"));
     }
 
     public bool Run(string command, string terminal = "cmd")
@@ -421,7 +394,7 @@ internal sealed class PluginCommandService : PluginGatedService, IHostCommandSer
         RequireCapability();
         if (string.IsNullOrWhiteSpace(command)) return false;
 
-        return Guard(nameof(Run), () => ActionExecutor.ExecuteCommand(command, terminal ?? "cmd"));
+        return Guard(nameof(Run), () => LaunchActions.ExecuteCommand(command, terminal ?? "cmd"));
     }
 }
 
@@ -435,9 +408,13 @@ internal sealed class PluginCommandService : PluginGatedService, IHostCommandSer
 /// </summary>
 internal sealed class PluginShellService : PluginGatedService, IHostShellService
 {
+    private readonly PluginCapability _capabilities;
+    private readonly string _pluginId;
     public PluginShellService(string pluginId, PluginCapability capabilities)
         : base(pluginId, capabilities, PluginCapability.Process, nameof(IHostShellService))
     {
+        _pluginId = pluginId;
+        _capabilities = capabilities;
     }
 
     /// <summary>
@@ -472,7 +449,13 @@ internal sealed class PluginShellService : PluginGatedService, IHostShellService
     {
         RequireCapability();
         if (string.IsNullOrWhiteSpace(verb)) return false;
-        return Guard(nameof(InvokeWithMode), () => ActionExecutor.ExecuteShellToolWithMode(verb, mode));
+        if (LegacyOcrBinding.IsShellVerb(verb))
+        {
+            if (mode != ProcessLaunchMode.Default) return false;
+            new PluginScreenCaptureService(_pluginId, _capabilities).CaptureAndRecognize();
+            return true;
+        }
+        return Guard(nameof(InvokeWithMode), () => ShellActions.ExecuteShellToolWithMode(verb, mode));
     }
 
     public bool Invoke(string verb)
@@ -480,11 +463,17 @@ internal sealed class PluginShellService : PluginGatedService, IHostShellService
         RequireCapability();
         if (string.IsNullOrWhiteSpace(verb)) return false;
 
+        if (LegacyOcrBinding.IsShellVerb(verb))
+        {
+            new PluginScreenCaptureService(_pluginId, _capabilities).CaptureAndRecognize();
+            return true;
+        }
+
         // 返回 true 的语义刻意保守：只表示「宿主接受了这次调用」。
         // ExecuteShellTool 是 33 个分支的 switch，其中不少分支在上下文不适用时静默 return
         // （例如 Windows.RunAs 时没选中可执行文件），它本身不产生失败信号 ——
         // 与其在这里编一个不可靠的成功/失败判断，不如把语义如实写窄。
-        return Guard(nameof(Invoke), () => { ActionExecutor.ExecuteShellTool(verb); return true; });
+        return Guard(nameof(Invoke), () => { ShellActions.ExecuteShellTool(verb); return true; });
     }
 }
 
@@ -589,7 +578,7 @@ internal sealed class PluginWindowService : PluginGatedService, IHostWindowServi
         // 所以返回 true 的语义是「宿主已受理」而不是「窗口已切换」——
         // 与 PluginShellService.Invoke 同一条纪律，把语义如实写窄。
         string raw = slotIndex.ToString(CultureInfo.InvariantCulture);
-        return Guard(nameof(ActivateTaskbarSlot), () => { ActionExecutor.ExecuteSwitchWindow(raw); return true; });
+        return Guard(nameof(ActivateTaskbarSlot), () => { WindowActions.ExecuteSwitchWindow(raw); return true; });
     }
 }
 
@@ -624,9 +613,7 @@ internal sealed class PluginScreenCaptureService : PluginGatedService, IHostScre
     {
         RequireCapability();
 
-        // 执行体内部是 Task.Run 起来的异步流程（开头还有一个 35ms 的等待，
-        // 目的是别把尚未淡出干净的轮盘截进全屏图里），所以这里只负责「发起」。
-        Guard(nameof(CaptureAndRecognize), () => { OcrManager.StartCaptureAndRecognize(); return true; });
+        LegacyOcrBinding.Enqueue();
     }
 }
 
@@ -700,7 +687,12 @@ internal sealed class PluginSystemService : PluginGatedService, IHostSystemServi
 
         // 返回值的语义直接透传 ExecuteSystem：它认不认识这个键。
         // 不在这里额外包装成「成功 / 失败」——那样会把「已发起」说成「已执行完」。
-        return Guard(nameof(RunPreset), () => ActionExecutor.ExecuteSystem(presetKey));
+        return Guard(nameof(RunPreset), () =>
+        {
+            if (!LegacyActionMigration.IsQuickSearchPreset(presetKey)) return SystemActions.ExecuteSystem(presetKey);
+            LegacyQuickSearchBinding.Execute(null);
+            return true;
+        });
     }
 }
 

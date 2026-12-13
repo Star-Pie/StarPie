@@ -20,7 +20,7 @@ internal static class Program
 
     private static void Main()
     {
-        var fixture = Directory.CreateTempSubdirectory("StarPieLaunchPlacement-");
+        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "StarPieLaunchPlacement-" + Guid.NewGuid().ToString("N")));
         string user = Path.Combine(fixture.FullName, "user");
         Environment.SetEnvironmentVariable("LOCALAPPDATA", user);
         Environment.SetEnvironmentVariable("APPDATA", user);
@@ -32,15 +32,19 @@ internal static class Program
             Check(SHA256.HashData(actual).SequenceEqual(SHA256.HashData(expected)), "executing exact candidate");
             var launch = JsonSerializer.Deserialize<ActionItem>("{\"Type\":\"Launch\"}")!;
             Check(!launch.LaunchOnCursorMonitor, "legacy action preserves launch policy");
-            var source = new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="launch"}, LaunchOnCursorMonitor=true };
-            Check(LaunchMonitorPlacement.IsSupportedAction(launch) && LaunchMonitorPlacement.IsSupportedAction(source),
-                "legacy launch claim and official explicit reference");
+            var source = new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="launch"}, Parameter="demo.exe", LaunchOnCursorMonitor=true };
+            Check(LaunchMonitorPlacement.IsSupportedAction(launch) && !LaunchMonitorPlacement.IsSupportedAction(source),
+                "only native Launch receives a monitor before migration");
             Check(!LaunchMonitorPlacement.IsSupportedAction(new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId=PluginId, ContributionId="different"} }) &&
                   !LaunchMonitorPlacement.IsSupportedAction(new ActionItem { Type="Plugin", PluginActionRef=new() {PluginId="other", ContributionId="launch"} }),
                 "unrelated contributions do not opt in");
             var parent = new ActionItem {Type="Submenu", SubActions={source}};
             var cloned = JsonSerializer.Deserialize<ActionItem>(JsonSerializer.Serialize(parent.Clone()))!.SubActions.Single();
             Check(cloned.LaunchOnCursorMonitor && cloned.PluginActionRef!.FullId==source.PluginActionRef!.FullId, "nested action copy and JSON round-trip");
+            var config = new AppConfig { CancelAction = cloned };
+            LegacyActionMigration.Upgrade(config, Path.Combine(fixture.FullName, "registry.json"));
+            Check(cloned.Type == "Launch" && cloned.PluginActionRef == null && LaunchMonitorPlacement.IsSupportedAction(cloned),
+                "legacy launch reference migrates before location capture");
             source.LaunchOnCursorMonitor=false;
             Check(JsonSerializer.Serialize(source).Contains("\"LaunchOnCursorMonitor\":false"), "disabled preference can be explicitly saved");
 
@@ -62,23 +66,20 @@ internal static class Program
             var observed=new List<string?>();
             try
             {
-                ActionExecutor.ActionExecutionOverride=(_,_) =>
+                NativeActionDispatcher.ExecutionOverride = (type, value, mode, monitor, _) =>
                 {
-                    observed.Add(Task.Run(() =>
-                    {
-                        Check(LaunchMonitorPlacement.TakeForPlugin("other")==null,"unrelated plugin cannot consume location");
-                        string? result=LaunchMonitorPlacement.TakeForPlugin(PluginId);
-                        Check(LaunchMonitorPlacement.TakeForPlugin(PluginId)==null,"one launch consumes location once");
-                        return result;
-                    }).GetAwaiter().GetResult());
+                    Check(type == "ToggleTopmost" ? monitor == null : type == "Launch" && value == "demo.exe" && mode == ProcessLaunchMode.Default, "native launch consumes its own snapshot");
+                    observed.Add(monitor);
+                    return true;
                 };
                 Check(ActionExecutor.ProcessActionEnvelope(second) && ActionExecutor.ProcessActionEnvelope(first) && observed.SequenceEqual(new[]{"Right","Left"}),
                     "consume in reverse order without rebinding cursor or crossing invocation Tasks");
                 var invalid = new ActionEnvelope(first.Action, new ActionExecutionContext(0,0,"",() => false), "Left");
                 Check(!ActionExecutor.ProcessActionEnvelope(invalid) && observed.Count==2, "invalid gesture target prevents dispatch");
-                Check(LaunchMonitorPlacement.TakeForPlugin(PluginId)==null,"queue clears monitor context");
+                Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(new ActionItem { Type="ToggleTopmost" })) && observed[^1] == null,
+                    "later unrelated action has no ambient monitor state");
             }
-            finally { ActionExecutor.ActionExecutionOverride=null; }
+            finally { NativeActionDispatcher.ExecutionOverride=null; }
 
             const string path=@"C:\Tools\Cad.exe";
             var started=DateTime.UtcNow;
@@ -98,15 +99,15 @@ internal static class Program
                 follows++;
                 return info.FileName == path && device == "Left";
             }
-            Check(ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start, "Left", Follow) &&
+            Check(LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start, "Left", Follow) &&
                 follows == 1 && starts == 0 && toggles == 0, "existing target with opt-in follows instead of legacy toggle");
-            Check(ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start) &&
+            Check(LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Default, Toggle, Start) &&
                 follows == 1 && starts == 0 && toggles == 1, "option off preserves ordinary existing-window toggle");
-            Check(ActionExecutor.ExecuteLaunchWithMode(path, "/edit", ProcessLaunchMode.Default, Toggle, Start, "Left",
+            Check(LaunchActions.ExecuteLaunchWithMode(path, "/edit", ProcessLaunchMode.Default, Toggle, Start, "Left",
                 (info, device) => info.Arguments == "/edit" && Follow(info, device)) && follows == 2 && toggles == 1,
                 "original path and arguments reach placement backend exactly once");
-            ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.StandardUser, Toggle, Start, "Left", Follow);
-            ActionExecutor.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Administrator, Toggle, Start, "Left", Follow);
+            LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.StandardUser, Toggle, Start, "Left", Follow);
+            LaunchActions.ExecuteLaunchWithMode(path, "", ProcessLaunchMode.Administrator, Toggle, Start, "Left", Follow);
             Check(follows == 2 && toggles == 2 && starts == 1, "permission modes preserve ordinary dispatch");
             WindowSnapshot Window(int pid=11,long style=0,nint owner=0,bool minimized=false,bool visible=true) =>
                 new(){Handle=10,ProcessId=pid,Title="Main",ClassName="FixtureMain",Width=640,Height=480,IsVisible=visible,IsIconic=minimized,Owner=owner,ExStyle=style};

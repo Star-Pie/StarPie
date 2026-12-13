@@ -182,8 +182,7 @@ internal static class PluginSelfTest
                 EnableAfterInstall = false,
                 AcknowledgedCapabilities = manifest.Capabilities,
                 // 保留前缀（starpie.* 等）说明这是官方模块：必须按官方安装登记。
-                // 这不给自检开后门 —— OfficialPluginClient 走的就是这一套（Official = true +
-                // 回填 ClaimedTypes），加载路径也会按 Entry.Official 决定是否放行保留前缀。
+                // 加载路径按 Entry.Official 决定是否放行保留前缀。
                 // 少了它，自检会在 [3] 启用那一步撞「插件 ID 使用了保留前缀」而整段 FAIL，
                 // 于是官方模块这条路反而没人能验。
                 Official = PluginPaths.IsReservedPluginId(manifest.Id),
@@ -1733,29 +1732,22 @@ internal static class PluginSelfTest
             return $"类型下拉的插件项 Tag 应为 {PluginApi.ActionTypeName}，实际是「{typeItems[0].Tag}」。";
         }
 
-        // 子下拉只展示社区插件动作；被顶层 Type 认领的官方动作必须从这里排除，
-        // 否则同一个功能会同时拥有两种互不兼容的持久化形态。
-        HashSet<string> claimedFullIds = PluginActionClaimRegistry.Snapshot()
-            .Where(binding => string.Equals(binding.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
-            .Select(binding => binding.FullId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 官方和社区动作使用同一选择器；仅由贡献点的可见性决定是否显示。
         List<PluginActionRegistration> registered = PluginHost.GetRegisteredActions()
             .Where(action => string.Equals(action.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
             .ToList();
         List<PluginActionItem> options = PluginActionBinding.BuildPluginActionItems()
             .Where(option => string.Equals(option.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        List<PluginActionRegistration> expectedRegistered = actions
-            .Where(action => !claimedFullIds.Contains(action.FullId))
-            .ToList();
+        List<PluginActionRegistration> expectedRegistered = actions;
         List<PluginActionRegistration> expectedVisible = expectedRegistered
             .Where(action => action.ShowInActionPicker)
             .ToList();
 
-        line($"    子下拉候选：{options.Count} 项 / 应显示动作 {expectedVisible.Count} 项 / 认领隐藏 {claimedFullIds.Count} 项");
+        line($"    子下拉候选：{options.Count} 项 / 应显示动作 {expectedVisible.Count} 项");
         if (registered.Count != expectedRegistered.Count || options.Count != expectedVisible.Count)
         {
-            return "普通插件子下拉没有精确排除认领动作，界面会出现重复入口或漏掉社区动作。";
+            return "插件子下拉与已注册动作的可见性不一致。";
         }
         foreach (PluginActionRegistration expected in expectedVisible)
         {
@@ -1775,16 +1767,15 @@ internal static class PluginSelfTest
                 return I18n.TF("PluginsHiddenActionContractInvalid", hidden.FullId);
             }
         }
-        foreach (string claimedFullId in claimedFullIds)
+        if (ActionTypeCatalog.BuildLocalizedActionTypes().Any(a => a.Tag is "Ocr" or "ScreenOcr"))
+            return "OCR 不应以原生动作重复出现在类型下拉中。";
+        foreach (var native in new[] { "Launch", "Command", "System", "Folder", "WebUrl", "ShellTool",
+            "Tile", "MoveMonitor", "SwitchWindow", "ToggleTopmost", "WindowOpacity" })
         {
-            if (!actions.Any(action => string.Equals(action.FullId, claimedFullId, StringComparison.OrdinalIgnoreCase)))
-            {
-                return $"类型认领指向的贡献点 {claimedFullId} 没有真实注册。";
-            }
-            if (options.Any(option => string.Equals(option.FullId, claimedFullId, StringComparison.OrdinalIgnoreCase)))
-            {
-                return $"认领动作 {claimedFullId} 仍出现在普通插件子下拉中。";
-            }
+            var stale = new ActionItem { Type = native, PluginActionRef = new PluginActionRef { PluginId = pluginId, ContributionId = "stale" } };
+            if (PluginActionRequest.TryCreate(stale, out _) ||
+                ActionTypeCatalog.BuildLocalizedActionTypes().Count(o => o.Tag == native) != 1)
+                return $"原生动作 {native} 被错误转交插件或在选择器中缺失、重复。";
         }
 
         var groupOfPlugin = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -1899,7 +1890,7 @@ internal static class PluginSelfTest
         }
         else
         {
-            line("    本插件的贡献点全部由顶层 Type 认领，普通插件写读往返与清理断言跳过。");
+            line("    本插件没有可供写读往返的动作。");
         }
 
         // ---- 3f 插件管理页卡片文案 ----
@@ -2202,7 +2193,8 @@ internal static class PluginSelfTest
         //    - 语法非法时仅展示红色错误，橙色留空警告保持 Collapsed；
         //    - 动态编辑流转（missing -> valid -> illegal -> valid）即时且严格一致。
         string? panelUiStateMachineError = null;
-        RunOnSta(() =>
+        // 真实映射插件仍检查自己的声明。其他插件使用同一校验链的隔离必填字段，不能假定它们有 keypadLayer。
+        using (var keyMapProbe = EnsureKeyMapProbe(pluginId)) RunOnSta(() =>
         {
             var hintBlock = new System.Windows.Controls.TextBlock();
             var valBlock = new System.Windows.Controls.TextBlock();
@@ -2531,38 +2523,56 @@ internal static class PluginSelfTest
                 return "[3h] 拿不到插件上下文 —— 上一段应当已经把它启用。";
             }
 
-            ParameterField firstField = declaredPage.Fields[0];
-            string probeValue = "selftest-" + Guid.NewGuid().ToString("N");
-
-            page.Target.Write(firstField.Key, probeValue);
-            PluginSettingsPageService.Persist(page);
-
-            if (!string.Equals(cardInstance.Settings.Get(firstField.Key), probeValue, StringComparison.Ordinal))
+            if (declaredPage.Fields.Count == 0)
             {
-                return "[3h] 宿主写进参数页的值没落到插件的 settings.json（或写到了别的键上）。";
+                // 纯命令页也要验证实际可用性和代际隔离，绝不调用实际动作。
+                if (page.Commands.Count == 0 || page.Commands.Count != declaredPage.ActionIds.Count)
+                    return "[3h] 纯命令设置页缺失已声明的按钮。";
+                foreach (var command in page.Commands)
+                {
+                    var bound = PluginSettingsPageService.CreateCommand(pluginId, command.ShortId, page.Generation);
+                    if (string.IsNullOrWhiteSpace(command.Label) || bound?.Type != PluginApi.ActionTypeName ||
+                        bound.PluginActionRef?.FullId != $"{pluginId}.{command.ShortId}" ||
+                        PluginSettingsPageService.CreateCommand(pluginId, command.ShortId, page.Generation - 1) != null)
+                        return "[3h] 命令绑定、标签或实例代际检查失败。";
+                }
+                line($"    纯命令设置页：{page.Commands.Count} 个按钮均可绑定，旧代际已拒绝 ✓");
             }
-            if (!string.Equals(pluginContext.SettingsPage.GetValue(firstField.Key), probeValue, StringComparison.Ordinal))
+            else
             {
-                return "[3h] 插件一侧 SettingsPage.GetValue 读回来的不是宿主写进去的那个值 —— 接缝断了。";
-            }
+                ParameterField firstField = declaredPage.Fields[0];
+                string probeValue = "selftest-" + Guid.NewGuid().ToString("N");
 
-            // 清空 → 键被删 → 读回声明的默认值。「清空即未填写」这条语义要是变成「清空即写入空串」，
-            // 插件读到的就是 ""，解析成 0，于是一颗直径 0 的球会在下一次显示时消失。
-            page.Target.Write(firstField.Key, "");
-            PluginSettingsPageService.Persist(page);
+                page.Target.Write(firstField.Key, probeValue);
+                PluginSettingsPageService.Persist(page);
 
-            if (cardInstance.Settings.Get(firstField.Key) != null)
-            {
-                return "[3h] 清空字段后配置里仍留着这个键 —— 「未填写」在配置里就有了两种表示。";
+                if (!string.Equals(cardInstance.Settings.Get(firstField.Key), probeValue, StringComparison.Ordinal))
+                {
+                    return "[3h] 宿主写进参数页的值没落到插件的 settings.json（或写到了别的键上）。";
+                }
+                if (!string.Equals(pluginContext.SettingsPage.GetValue(firstField.Key), probeValue, StringComparison.Ordinal))
+                {
+                    return "[3h] 插件一侧 SettingsPage.GetValue 读回来的不是宿主写进去的那个值 —— 接缝断了。";
+                }
+
+                // 清空 → 键被删 → 读回声明的默认值。「清空即未填写」这条语义要是变成「清空即写入空串」，
+                // 插件读到的就是 ""，解析成 0，于是一颗直径 0 的球会在下一次显示时消失。
+                page.Target.Write(firstField.Key, "");
+                PluginSettingsPageService.Persist(page);
+
+                if (cardInstance.Settings.Get(firstField.Key) != null)
+                {
+                    return "[3h] 清空字段后配置里仍留着这个键 —— 「未填写」在配置里就有了两种表示。";
+                }
+                string? afterClear = pluginContext.SettingsPage.GetValue(firstField.Key);
+                string expectedDefault = firstField.DefaultValue ?? "";
+                if (!string.Equals(afterClear ?? "", expectedDefault, StringComparison.Ordinal))
+                {
+                    return $"[3h] 清空后插件读回「{afterClear ?? "(null)"}」，声明的默认值是「{expectedDefault}」—— 回落没生效，" +
+                           "插件会把自己的默认值写第二遍。";
+                }
+                line("    读写往返：宿主写→插件读同值；清空→键被删→读回声明的默认值 ✓");
             }
-            string? afterClear = pluginContext.SettingsPage.GetValue(firstField.Key);
-            string expectedDefault = firstField.DefaultValue ?? "";
-            if (!string.Equals(afterClear ?? "", expectedDefault, StringComparison.Ordinal))
-            {
-                return $"[3h] 清空后插件读回「{afterClear ?? "(null)"}」，声明的默认值是「{expectedDefault}」—— 回落没生效，" +
-                       "插件会把自己的默认值写第二遍。";
-            }
-            line("    读写往返：宿主写→插件读同值；清空→键被删→读回声明的默认值 ✓");
 
             // ⑤ 契约边界：一个插件一页，重复注册当场拒绝。放到提交时才判的话，
             //    前一次声明已经被覆盖，插件作者只会看到「我写的页没出现」而看不到原因。
@@ -2652,6 +2662,22 @@ internal static class PluginSelfTest
         }
 
         return null;
+    }
+
+    private static IDisposable? EnsureKeyMapProbe(string pluginId)
+    {
+        const string shortId = "keypadLayer";
+        string fullId = $"{pluginId}.{shortId}";
+        if (PluginHost.TryGetAction(fullId, out _)) return null;
+        var session = PluginHost.Catalog.BeginSession(pluginId);
+        session.StageAction(new PluginActionRegistration
+        {
+            PluginId = pluginId, ShortId = shortId, FullId = fullId, ShowInActionPicker = false,
+            Contribution = new FailureKindProbeContribution(),
+            Parameters = [new ParameterField { Key = "keyMap", Type = ParameterFieldType.KeyMap, Required = true }],
+        });
+        if (!session.Commit(out var error)) throw new InvalidOperationException(error);
+        return new RegistrationToken(() => PluginHost.Catalog.RemoveAction(fullId));
     }
 
     private sealed class FailureKindProbeContribution : IActionContribution

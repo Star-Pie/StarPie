@@ -55,7 +55,7 @@
 - 原子注册与 `PluginCatalog`；
 - FullId 查询、参数校验和 `PluginInvoker`；
 - 活动调用租约、超时和异步停用；
-- 官方历史类型认领；
+- 原生动作与插件动作的分流边界；
 - 热重载、更新、卸载和 ALC 回收；
 - 锁、健康度、安全模式和自检。
 配套的可视化架构图：[《StarPie 插件系统架构图》](docs/plugin-system-architecture-map.md)
@@ -173,8 +173,7 @@ StarPie.exe --plugin-selftest <插件.dll> --skip-invoke
 - 由 `StarPie-Official-Plugins` catalog 手动下载和安装；
 - 使用官方保留 ID；
 - 安装包和程序集经过 catalog 哈希校验；
-- 只有迁移已有历史动作时才使用 `ClaimedTypes`；
-- 后续新增官方功能同样优先注册普通 `Plugin` 动作。
+- 与社区插件相同，动作统一使用 `Type="Plugin" + PluginActionRef`，不能接管主程序动作。
 
 插件是进程内代码，不存在操作系统级安全沙箱。只安装来源可信的社区插件。
 

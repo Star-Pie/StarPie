@@ -88,7 +88,7 @@ StarPie **v2.0.0** consolidates the improvements since v1.7.4 and concludes the 
 | **Wheel Interaction** | 4 / 8 / 12 sectors, center-core actions, cascading sub-wheels, honeycomb fans, and outer-escape cancellation |
 | **Trail Gestures** | Up to three segments, eight-direction combinations, trail overlays, segment sensitivity, and release hints |
 | **Actions and Windows** | Hotkeys, apps, URLs, folders, commands, system controls, window switching, tiling, cross-monitor moves, pinning, and transparency |
-| **Screen OCR** | Offline Windows recognition, AI vision APIs, and custom HTTP OCR |
+| **Screen OCR plugin** | Offline Windows recognition, AI vision APIs, and custom HTTP OCR |
 | **Configuration** | Two-pane focused editing, live wheel preview, cascading action editing, copy/paste, list sorting, and undo/redo |
 | **Visual Customization** | Multiple wheel shapes, independent primary/secondary themes, per-sector overrides, and five Theme Studio styles with theme import/export |
 | **Built-in Quick Finder** | v2.0.0 includes app pre-indexing, category filters, and keyboard controls. It runs independently of Everything. |
@@ -244,11 +244,11 @@ StarPie **v2.0.0** consolidates the improvements since v1.7.4 and concludes the 
 | **Open URLs** | Use the system default, Chrome, Edge, Firefox, or a custom browser |
 | **Open Folders** | Open local paths and system locations such as Desktop or Downloads |
 | **Run Commands** | CMD, PowerShell, WSL, and hidden-terminal modes |
-| **Screen OCR** | Select a screen region for local, AI, or custom HTTP recognition |
+| **Screen OCR plugin** | Select a screen region for local, AI, or custom HTTP recognition |
 | **Window Management** | Switch, tile, move across monitors, pin, or adjust transparency |
 | **System Controls** | Lock, volume, media, Task View, virtual desktops, and other system functions |
 
-Apart from built-in hotkeys, the app, URL, folder, command, OCR, window-management, and system-control capabilities above require the corresponding official plugins to be installed and enabled in Plugins & Extensions. Action execution and display icons are independent: each action can use a built-in vector icon, program icon, or custom image regardless of its action type.
+In the current source tree, app launch, URLs, folders, commands, shell tools, window management, and system controls are available without plugins. Action execution and display icons are independent: each action can use a built-in vector icon, program icon, or custom image regardless of its action type.
 
 ---
 
@@ -264,7 +264,7 @@ The plugin system and Theme Studio are included in v2.0.0 stable, which consolid
 ### 🧩 Plugin System
 
 > [!IMPORTANT]
-> **Several previously built-in actions have moved to official plugins, which must be installed and enabled separately after upgrading**; host packages do not bundle them.
+> **The current source differs from the v2.0.0 release.** Eleven core actions are built in again. OCR, macros, sounds, and Quick Search are separate extensions.
 
 StarPie uses a lightweight **.NET in-process DLL plugin architecture**. Plugins reference the standalone
 `StarPie.Plugin.Abstractions` contract assembly and register actions and other contributions through `Initialize`. The host creates
@@ -276,11 +276,8 @@ Interaction events and wheel structures also have extension points, allowing fur
 > 📖 **Plugin development**: current documentation, APIs, architecture, examples, and historical material are collected in [StarPie Plugin Resources](plugin/README.md).
 > 🔗 **Official plugin repository**: [GitHub](https://github.com/Star-Pie/StarPie-Official-Plugins) · [AtomGit mirror](https://atomgit.com/Star-Pie/StarPie-Official-Plugins). The host pins a snapshot at `plugin/StarPie-Official-Plugins/`. The latest plugin source lives on the independent repository’s `main` branch.
 
-- **Manual official-plugin installation and first-time setup**:
-  - **No pre-bundled modules**: release packages do not carry official plugin DLLs; plugin startup and background operation do not automatically make network requests.
-  - **First-time informed consent**: when settings are first opened interactively—not in silent startup or self-test mode—and the plugin system is enabled and healthy, a one-time prompt lists five core modules (`folder`, `weburl`, `launch`, `system`, `shelltool`), their official source, and the `Process` and `InputSimulation` permissions.
-  - **No requests before consent**: the host does not fetch the catalog or packages before the user chooses Install All. It installs only missing modules, skipping installed modules without replacing, upgrading, or re-enabling them. Permissions beyond those shown require another confirmation.
-  - **Persistent retry entry**: dismissing the prompt or a partial download failure leaves an install/retry entry in plugin settings; completed installations are retained.
+- **Screen OCR**: the host still owns screenshot selection and system screenshots. Install and enable `starpie.plugin.ocr`, then choose Screen OCR under Plugin Actions. Windows OCR is local by default. AI and custom HTTP providers send the selected image to your configured endpoint. Legacy bindings migrate automatically. To import preferences, choose the old `config.json` from the plugin settings, re-enter any API key and save.
+- **Optional extensions**: refresh the catalog and confirm installation in Plugins & Extensions, or import a trusted `.spkg`. Opening settings no longer prompts you to install core actions. The host does not bundle official plugin DLLs.
 - **Local community installation**: place a community `.dll` in the **`plugin` folder beside the executable**, rescan, and install from its candidate card, or select the file with the manual community-plugin installer.
 - **⚠️ Dropping a `.dll` into `plugin` copies only that DLL**: icons, resources, and dependencies are not copied with it. For a **full-package installation**, select the DLL beside `plugin.json` through the manual installer; recognizing the manifest enables whole-directory copying.
 - **Separate directory responsibilities**:
@@ -333,7 +330,7 @@ To find mirrored downloads, look up the same tag on the [AtomGit releases page](
 | **Lightweight Portable** | Computers with .NET 8 Desktop Runtime installed | Does not include the .NET runtime | [Download Lightweight](https://github.com/Star-Pie/StarPie/releases/download/v2.0.0/StarPie-v2.0.0-Lightweight-win-x64.zip) |
 | **Historical and Preview Releases** | Older versions or preview builds | v1.8.0 Beta is a historical development line; v2.0.0 is the current stable release | [Browse Releases](https://github.com/Star-Pie/StarPie/releases) |
 
-Back up configuration and plugin data before upgrading. When upgrading from v1.7.4, install and enable the required official modules in Plugins & Extensions. Missing modules leave action data intact, but the corresponding actions remain unavailable. Interaction sounds require the separate sound plugin; the host no longer provides built-in playback. Review existing profiles, enabled states, and preload preferences. Older plugins with an explicit maximum host version may need their authors to update the compatibility declaration.
+Back up configuration and plugin data before upgrading. The new host migrates old bindings. Slots associated with explicitly disabled modules stay disabled until you choose an action again. Restore both backups if you downgrade to a host that relies on type claims. Interaction sounds require the separate sound plugin; the host no longer provides built-in playback. Review existing profiles, enabled states, and preload preferences. Older plugins with an explicit maximum host version may need their authors to update the compatibility declaration.
 
 ### Basic Workflow:
 1. Download and run `StarPie.exe`; the app runs quietly in the system tray.

@@ -58,11 +58,11 @@ internal static class Program
         try { ProcessLaunchExecutor.Start(info, (ProcessLaunchMode)99, Shell, Process); throw new Exception("invalid enum accepted"); }
         catch (ArgumentOutOfRangeException) { _checks++; }
         foreach (string verb in new[] { "cmd_here", "Windows.CmdHere", "powershell_here", "Windows.PowerShellHere", "windows_terminal", "Windows.Terminal", "git_bash_here", "Git.BashHere", "vscode_open", "VSCode.Open" })
-            Check(ActionExecutor.SupportsShellToolLaunchMode(verb), "supported shell alias " + verb);
+            Check(ShellActions.SupportsShellToolLaunchMode(verb), "supported shell alias " + verb);
         foreach (string verb in new[] { "copy_path", "Windows.RunAs", "empty_recycle_bin", "unknown" })
         {
-            Check(!ActionExecutor.SupportsShellToolLaunchMode(verb), "unsupported verb " + verb);
-            try { ActionExecutor.ExecuteShellToolWithMode(verb, ProcessLaunchMode.Administrator); throw new Exception("unsupported verb executed"); }
+            Check(!ShellActions.SupportsShellToolLaunchMode(verb), "unsupported verb " + verb);
+            try { ShellActions.ExecuteShellToolWithMode(verb, ProcessLaunchMode.Administrator); throw new Exception("unsupported verb executed"); }
             catch (NotSupportedException) { _checks++; }
         }
         foreach (ProcessLaunchMode mode in Enum.GetValues<ProcessLaunchMode>())
@@ -166,7 +166,7 @@ internal static class Program
         foreach (string arguments in new[] { "", "--unchanged" })
         {
             int toggleCalls = 0, launchCalls = 0;
-            bool result = ActionExecutor.ExecuteLaunchWithMode(input, arguments, mode,
+            bool result = LaunchActions.ExecuteLaunchWithMode(input, arguments, mode,
                 _ => { toggleCalls++; return LaunchWindowToggleResult.Minimized; },
                 (start, actualMode) =>
                 {
@@ -184,14 +184,14 @@ internal static class Program
         foreach (ProcessLaunchMode mode in Enum.GetValues<ProcessLaunchMode>())
         {
             int launchCalls = 0;
-            bool result = ActionExecutor.ExecuteLaunchWithMode("https://example.test/", "", mode,
+            bool result = LaunchActions.ExecuteLaunchWithMode("https://example.test/", "", mode,
                 _ => throw new Exception("URL failure must not consult window toggle"),
                 (_, _) => { launchCalls++; return false; });
             Check(!result && launchCalls == 1, "URL backend failure is returned without retry/fallback: " + mode);
         }
         try
         {
-            ActionExecutor.ExecuteLaunch("https://example.test/", "", runAsStandardUser: true,
+            LaunchActions.ExecuteLaunch("https://example.test/", "", runAsStandardUser: true,
                 _ => throw new Exception("legacy URL must not toggle a window"), (_, _) => false);
             throw new Exception("legacy URL failure must propagate");
         }
@@ -379,7 +379,7 @@ internal static class Program
         // Verification 6: Launch execution integration:
         // Case 6a: StandardUser with existing window -> toggles window, does NOT call Shell launch
         int launchCalls = 0;
-        bool stdUserOk = ActionExecutor.ExecuteLaunchWithMode(
+        bool stdUserOk = LaunchActions.ExecuteLaunchWithMode(
             "floral-notepaper.exe",
             "",
             ProcessLaunchMode.StandardUser,
@@ -389,7 +389,7 @@ internal static class Program
 
         // Case 6b: Existing window activation fails -> returns false, does NOT launch duplicate process
         launchCalls = 0;
-        bool failLaunch = ActionExecutor.ExecuteLaunchWithMode(
+        bool failLaunch = LaunchActions.ExecuteLaunchWithMode(
             "floral-notepaper.exe",
             "",
             ProcessLaunchMode.StandardUser,
@@ -399,7 +399,7 @@ internal static class Program
 
         // Case 6c: StandardUser without window -> launches via backend; if backend fails, does NOT fallback to Process.Start
         launchCalls = 0;
-        bool stdUserFailedBackend = ActionExecutor.ExecuteLaunchWithMode(
+        bool stdUserFailedBackend = LaunchActions.ExecuteLaunchWithMode(
             "floral-notepaper.exe",
             "",
             ProcessLaunchMode.StandardUser,
@@ -410,7 +410,7 @@ internal static class Program
         // Case 6d: Administrator mode with existing window -> does NOT toggle window, calls launch with Administrator
         ProcessLaunchMode launchedMode = ProcessLaunchMode.Default;
         launchCalls = 0;
-        bool adminOk = ActionExecutor.ExecuteLaunchWithMode(
+        bool adminOk = LaunchActions.ExecuteLaunchWithMode(
             "floral-notepaper.exe",
             "",
             ProcessLaunchMode.Administrator,
@@ -421,7 +421,7 @@ internal static class Program
 
         // Case 6e: Non-empty arguments with existing window -> does NOT toggle window, calls launch
         launchCalls = 0;
-        bool argsOk = ActionExecutor.ExecuteLaunchWithMode(
+        bool argsOk = LaunchActions.ExecuteLaunchWithMode(
             "floral-notepaper.exe",
             "--new-window",
             ProcessLaunchMode.Default,
@@ -431,7 +431,7 @@ internal static class Program
 
         // Case 6f: Special programs (cmd, calc, etc.) -> does NOT toggle window
         launchCalls = 0;
-        bool specialOk = ActionExecutor.ExecuteLaunchWithMode(
+        bool specialOk = LaunchActions.ExecuteLaunchWithMode(
             "calc.exe",
             "",
             ProcessLaunchMode.Default,
@@ -442,7 +442,7 @@ internal static class Program
         // Case 6g: Packaged application with administrator mode -> throws NotSupportedException
         try
         {
-            ActionExecutor.ExecuteLaunchWithMode("shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "", ProcessLaunchMode.Administrator);
+            LaunchActions.ExecuteLaunchWithMode("shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "", ProcessLaunchMode.Administrator);
             throw new Exception("UWP admin launch must throw NotSupportedException");
         }
         catch (NotSupportedException)
@@ -453,7 +453,7 @@ internal static class Program
         // Case 6h: Legacy ExecuteLaunch failure propagation
         try
         {
-            ActionExecutor.ExecuteLaunch("fail.exe", "", runAsStandardUser: true,
+            LaunchActions.ExecuteLaunch("fail.exe", "", runAsStandardUser: true,
                 _ => LaunchWindowToggleResult.NoWindow,
                 (psi, mode) => false);
             throw new Exception("failed legacy ExecuteLaunch must throw");
@@ -465,7 +465,7 @@ internal static class Program
 
         try
         {
-            ActionExecutor.ExecuteLaunch("fail.exe", "", runAsStandardUser: false,
+            LaunchActions.ExecuteLaunch("fail.exe", "", runAsStandardUser: false,
                 _ => LaunchWindowToggleResult.ActivationFailed,
                 (psi, mode) => throw new Exception("must not launch"));
             throw new Exception("activation failure on legacy ExecuteLaunch must throw");
@@ -475,7 +475,7 @@ internal static class Program
             _checks++;
         }
 
-        ActionExecutor.ExecuteLaunch("ok.exe", "", runAsStandardUser: false,
+        LaunchActions.ExecuteLaunch("ok.exe", "", runAsStandardUser: false,
             _ => LaunchWindowToggleResult.Activated,
             (psi, mode) => throw new Exception("must not launch on activated window"));
         _checks++;
@@ -577,12 +577,7 @@ internal static class Program
 
     private static void RunColdEditorIntegration()
     {
-        string repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        string official = Environment.GetEnvironmentVariable("STARPIE_OFFICIAL_PLUGIN_REPO") ??
-            Path.GetFullPath(Path.Combine(repo, "..", "StarPie-Official-Plugins"));
         string[] types = { "Launch", "Command", "ShellTool" };
-        if (types.Any(type => !File.Exists(Path.Combine(official, "src", "StarPie.Plugin." + type, "bin", "Release", "net8.0-windows", "StarPie.Plugin." + type + ".dll"))))
-        { Console.WriteLine("SKIP: cold editor integration requires a Release build of the three official plugins."); return; }
         string root = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA")!, "cold-editor");
         string scan = Path.Combine(root, "candidates");
         Directory.CreateDirectory(root); Directory.CreateDirectory(scan);
@@ -591,25 +586,7 @@ internal static class Program
         foreach (string type in types)
         {
             string id = "starpie.builtin." + type.ToLowerInvariant();
-            string directory = Path.Combine(root, id);
-            Directory.CreateDirectory(directory);
-            string source = Path.Combine(official, "src", "StarPie.Plugin." + type);
-            string fileName = "StarPie.Plugin." + type + ".dll";
-            File.Copy(Path.Combine(source, "bin", "Release", "net8.0-windows", fileName), Path.Combine(directory, fileName));
-            var productionManifest = JsonSerializer.Deserialize<PluginManifest>(
-                File.ReadAllText(Path.Combine(source, "plugin.json")),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
-            Check(PluginManifestReader.Validate(productionManifest, out _, out _, true),
-                "beta.5 accepts production minimum and SDK requirements " + type);
-            // 使用原始生产清单的隔离副本，不放宽最低宿主版本或 SDK 门禁。
-            File.WriteAllText(Path.Combine(directory, "plugin.json"), JsonSerializer.Serialize(productionManifest));
-            registry.Entries.Add(new PluginRegistryEntry
-            {
-                Id = id, Name = type, Version = "1.1.0", InstallPath = id, Enabled = true, Preload = false, Official = true,
-                CapabilitiesAck = new List<string> { "Process" },
-                ClaimedTypes = new List<string> { type + "=" + (type == "ShellTool" ? "shellTool" : type.ToLowerInvariant()) },
-                EntrySha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(directory, fileName)))).ToLowerInvariant(),
-            });
+            registry.Entries.Add(new PluginRegistryEntry { Id = id, InstallPath = id, Official = true, Enabled = true, Preload = false });
         }
         File.WriteAllText(PluginPaths.RegistryFile, JsonSerializer.Serialize(registry));
         PluginHost.HeadlessMode = true;
@@ -620,20 +597,20 @@ internal static class Program
             string fullId = id + "." + (type == "ShellTool" ? "shellTool" : type.ToLowerInvariant());
             Check(!PluginHost.TryGetAction(fullId, out _), "cold startup does not preload " + type);
             var action = new ActionItem { Type = type, Parameter = "test", RunAsStandardUser = type == "Launch" };
-            PluginHost.ValidateActionParameters(action);
+            Check(NativeActionValidator.IsValid(action), "native parameters validate without plugins " + type);
             Check(!PluginHost.TryGetAction(fullId, out _), "validation does not load " + type);
             var editor = new ContributedActionParameterPanel();
             editor.SetAction(action);
             Check(editor.HasFields && FindCombo(editor)!.Items.Count == 3, "cold action editor loads three-state declaration " + type);
-            Check(PluginHost.TryGetAction(fullId, out _), "editing activates only selected action " + type);
+            Check(!PluginHost.TryGetAction(fullId, out _) && PluginHost.InstalledCount == 0, "editing does not load retired modules " + type);
             var saved = PluginRegistryStore.FindEntry(id)!;
             Check(saved.Enabled && !saved.Preload, "editing preserves enable/preload preferences " + type);
-            if (type == "Launch") Check(FindCombo(editor)!.SelectedIndex == 2, "actual plugin schema displays legacy standard-user selection");
+            if (type == "Launch") Check(FindCombo(editor)!.SelectedIndex == 2, "native schema displays legacy standard-user selection");
             FindCombo(editor)!.SelectedIndex = 1;
             Check(action.ExtensionData!["launchMode"] == "Administrator", "actual UI writes only plugin extension value " + type);
             editor.SetAction(null);
         }
-        Check(!PluginHost.TryGetClaimedEditorRegistration("UnknownType", out _), "unknown editor type does not load a plugin");
+        Check(NativeActionFields.Extra("UnknownType").Count == 0, "unknown editor type does not load a plugin");
         PluginHost.ShutdownAll();
     }
 

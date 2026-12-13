@@ -37,7 +37,7 @@ internal sealed class PluginInstallOptions
     /// </summary>
     public string SourceKind { get; set; } = "UserSelectedFile";
 
-    /// <summary>是否来自官方在线模块 catalog；允许使用 starpie.* 命名空间与顶层类型认领。</summary>
+    /// <summary>是否来自官方在线模块 catalog；允许使用 starpie.* 命名空间。</summary>
     public bool Official { get; set; }
 }
 
@@ -103,8 +103,8 @@ internal static class PluginHost
     /// <summary>托盘气泡注入点。UI 层设置后插件通知即可显示为气泡。</summary>
     public static Action<string, string>? NotificationSink
     {
-        get => PluginNotificationHub.Sink;
-        set => PluginNotificationHub.Sink = value;
+        get => ActionNotifications.Sink;
+        set => ActionNotifications.Sink = value;
     }
 
     public static bool IsInitialized => _initialized;
@@ -157,9 +157,6 @@ internal static class PluginHost
             CheckSafeMode();
 
             int discovered = SyncFromDisk();
-            // registry.json 是启动期的唯一官方类型认领来源。安装/启用路径会主动重建，
-            // 但已有插件在启动时也必须先恢复这张路由表，否则 UI 会把全部官方动作误判为未安装。
-            PluginActionClaimRegistry.Rebuild(PluginRegistryStore.SnapshotEntries());
             AppLogger.LogInfo(
                 $"[plugin] 插件系统就绪：宿主区={PluginPaths.Root}，扫描目录={PluginPaths.ScanRoot}" +
                 $"（存在={PluginPaths.ScanRootExists}），已登记 {Instances.Count} 个插件" +
@@ -181,6 +178,17 @@ internal static class PluginHost
             AppLogger.LogError("[plugin] 插件系统初始化失败（已降级为「无插件」运行）", ex);
             _enabled = false;
         }
+    }
+
+    // 仅正常应用启动调用，不从配置导入、设置页刷新或无界面自检启动维护任务。
+    internal static Task CleanupRetiredPluginsAsync()
+    {
+        if (!_initialized || HeadlessMode || _safeModeActive || _enabled != _preferences.EnablePluginSystem ||
+            App.IsExiting || ConfigManager.IsTestInstanceMode() || ConfigManager.IsFallbackConfig ||
+            ConfigManager.CurrentConfig?.NativeActionsMigrated != true ||
+            (_enabled && !PluginRegistryStore.HasRetiredEntries())) return Task.CompletedTask;
+
+        return Task.Run(RetiredPluginCleanup.Run);
     }
 
     private static readonly object ShutdownGate = new();
@@ -294,6 +302,8 @@ internal static class PluginHost
         }
 
         PluginManifest manifest = scan.Manifest;
+        if (PluginPaths.UsesRetiredNamespace(manifest.Id))
+            return new PluginInstallResult { Success = false, Error = I18n.T("RetiredPlugin") };
 
         lock (Gate)
         {
@@ -366,9 +376,6 @@ internal static class PluginHost
                     AckedHostVersion = PluginManifestReader.HostVersion,
                     Source = options.DeveloperExternalPath ? "DeveloperPath" : options.SourceKind,
                     Official = options.Official,
-                    ClaimedTypes = options.Official
-                        ? BuildClaimWire(manifest)
-                        : new List<string>(),
                     InstalledAt = DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"),
                 };
 
@@ -732,83 +739,18 @@ internal static class PluginHost
     internal static PluginExecuteOutcome ExecutePluginAction(ActionItem action, ActionExecutionContext? target) =>
         Runtime.ExecuteAction(action, target);
 
-    public static bool IsOfficialClaimedType(string? type) =>
-        PluginActionClaimRegistry.IsOfficialClaimedType(type);
-
-    public static bool TryResolveClaimedType(string? type, out PluginTypeClaimBinding binding) =>
-        PluginActionClaimRegistry.TryResolve(type, out binding);
-
-    /// <summary>用户正在编辑某个认领动作时获取声明。仅激活这一项已启用的插件；不改启用／预加载偏好。
-    /// 参数校验仍然只读，不通过此入口激活。</summary>
-    public static bool TryGetClaimedEditorRegistration(string? type, out PluginActionRegistration registration)
-    {
-        registration = null!;
-        if (!_initialized || !_enabled || _safeModeActive || !TryResolveClaimedType(type, out PluginTypeClaimBinding claim))
-            return false;
-        if (Catalog.TryGetAction(claim.FullId, out registration)) return true;
-        PluginActivationResult activation = Runtime.EnsurePluginLoaded(claim.PluginId, PluginActivationReason.ActionEditing, requireEnabled: true);
-        return activation.IsReady && Catalog.TryGetAction(claim.FullId, out registration);
-    }
-
-    public static PluginExecuteOutcome ExecuteClaimedAction(ActionItem action, PluginTypeClaimBinding binding) =>
-        Runtime.ExecuteClaimedAction(action, binding);
-    public static IReadOnlyList<string> ClaimedTypeNamesOf(string pluginId) =>
-        PluginActionClaimRegistry.Snapshot()
-            .Where(binding => string.Equals(binding.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
-            .Select(binding => binding.TypeName)
-            .ToArray();
-
     // A menu selection must not load the plugin. Enabled, cold plugins can still
     // activate on the execution queue and undergo the normal capability checks.
     internal static bool IsMenuActionAvailable(ActionItem action)
     {
         if (!string.Equals(action.Type, "Plugin", StringComparison.OrdinalIgnoreCase))
-            return IsClaimedTypeAvailable(action.Type, out _);
+            return false;
         if (!_enabled || action.PluginActionRef is not { IsValid: true } reference) return false;
         var instance = Find(reference.PluginId);
         if (instance == null || !instance.Entry.Enabled || instance.RequiresRestart ||
             instance.State is PluginRuntimeState.Stopping or PluginRuntimeState.Quarantined or
                 PluginRuntimeState.Incompatible or PluginRuntimeState.RequiresRestart) return false;
         return !instance.IsLoaded || Catalog.TryGetAction(reference.FullId, out _);
-    }
-
-    public static bool IsClaimedTypeAvailable(string? type, out string reason)
-    {
-        reason = "";
-        if (!PluginActionClaimRegistry.TryResolve(type, out PluginTypeClaimBinding binding))
-        {
-            if (PluginActionClaimRegistry.IsOfficialClaimedType(type))
-            {
-                reason = "提供该动作的官方插件尚未安装或未登记。";
-                return false;
-            }
-
-            return true;
-        }
-
-        if (!_enabled)
-        {
-            reason = "插件系统当前已关闭。";
-            return false;
-        }
-
-        PluginInstance? instance = Find(binding.PluginId);
-        if (instance == null)
-        {
-            reason = $"该动作由内置动作包「{binding.PluginId}」提供，但登记记录已经丢失。";
-            return false;
-        }
-        if (!instance.Entry.Enabled)
-        {
-            reason = $"该动作属于内置动作包「{instance.Entry.Name}」，它当前已被停用。";
-            return false;
-        }
-        if (instance.State == PluginRuntimeState.Quarantined)
-        {
-            reason = $"内置动作包「{instance.Entry.Name}」因连续出错已被隔离。";
-            return false;
-        }
-        return true;
     }
 
     // ------------------------------------------------------------------ 界面数据
@@ -831,10 +773,7 @@ internal static class PluginHost
     /// <summary>已注册的插件动作（供槽位编辑器按插件分组展示）。</summary>
     public static List<PluginActionRegistration> GetRegisteredActions()
     {
-        HashSet<string> claimed = PluginActionClaimRegistry.Snapshot()
-            .Select(binding => binding.FullId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return Catalog.SnapshotActions().Where(action => !claimed.Contains(action.FullId)).ToList();
+        return Catalog.SnapshotActions().ToList();
     }
 
     public static bool TryGetAction(string fullId, out PluginActionRegistration registration) =>
@@ -906,24 +845,13 @@ internal static class PluginHost
     /// <para>优先走托盘气泡；没有可用托盘时降级为写日志 —— <b>绝不用 MessageBox</b>，
     /// 因为它会阻塞动作线程。</para>
     /// </summary>
-    public static void NotifyUser(string title, string message)
+    public static void NotifyUser(string title, string message) => ActionNotifications.Show(title, message);
+
+    internal static void NotifyActionFailure(ActionItem item, PluginExecuteOutcome outcome)
     {
-        if (string.IsNullOrWhiteSpace(message)) return;
-
-        try
-        {
-            Action<string, string>? sink = PluginNotificationHub.Sink;
-            if (sink != null)
-            {
-                sink(title ?? "StarPie 插件", message);
-                return;
-            }
-        }
-        catch
-        {
-        }
-
-        AppLogger.LogInfo($"[plugin] 提示：{title} - {message}");
+        bool unavailable = outcome.Failure is PluginFailureKind.NotEnabled or PluginFailureKind.ActionNotFound;
+        string message = unavailable && LegacyOcrBinding.IsCurrent(item) ? I18n.T("OcrPluginUnavailable") : outcome.Message;
+        NotifyUser(I18n.T("ActionTypePluginShort"), message);
     }
 
     /// <summary>插件列表快照（供插件管理页）。</summary>
@@ -1078,6 +1006,7 @@ internal static class PluginHost
             // ① 已登记（含开发者外部路径）
             foreach (PluginRegistryEntry entry in PluginRegistryStore.SnapshotEntries())
             {
+                if (PluginPaths.UsesRetiredNamespace(entry.Id)) continue;
                 PluginScanResult scan = ScanEntry(entry);
 
                 // 关键：已在内存里的实例必须「就地更新」，绝不能 new 一个替换掉。
@@ -1126,12 +1055,12 @@ internal static class PluginHost
             foreach (string directory in Directory.GetDirectories(PluginPaths.Root))
             {
                 string name = Path.GetFileName(directory);
-                if (name.StartsWith(".pending-delete", StringComparison.OrdinalIgnoreCase)) continue;
+                if (name.StartsWith(".pending-delete", StringComparison.OrdinalIgnoreCase) || PluginPaths.UsesRetiredNamespace(name)) continue;
                 if (!File.Exists(PluginPaths.GetManifestPath(directory))) continue;
 
                 PluginScanResult scan = PluginScanner.ScanInstalledPlugin(directory);
                 if (!scan.Accepted || scan.Manifest == null) continue;
-                if (!knownIds.Add(scan.Manifest.Id)) continue;
+                if (PluginPaths.UsesRetiredNamespace(scan.Manifest.Id) || !knownIds.Add(scan.Manifest.Id)) continue;
 
                 var entry = new PluginRegistryEntry
                 {
@@ -1578,7 +1507,7 @@ internal static class PluginHost
                     h.ConsecutiveStartupFailures = 0;
                 });
 
-                PluginNotificationHub.Sink?.Invoke(
+                ActionNotifications.Sink?.Invoke(
                     "StarPie 已进入插件安全模式",
                     "检测到连续两次启动异常，已临时禁用上次加载的插件。请到「插件」页检查。");
             }
@@ -1720,16 +1649,8 @@ internal static class PluginHost
         }
     }
 
-    private static List<string> BuildClaimWire(PluginManifest manifest) =>
-        manifest.ClaimedTypes
-            .Where(claim => !string.IsNullOrWhiteSpace(claim.TypeName)
-                         && !string.IsNullOrWhiteSpace(claim.ContributionId))
-            .Select(claim => claim.ToWire())
-            .ToList();
-
     internal static void NotifyPluginSetChanged()
     {
-        PluginActionClaimRegistry.Rebuild(PluginRegistryStore.SnapshotEntries());
         try
         {
             ConfigManager.MarkConfigurationChanged();

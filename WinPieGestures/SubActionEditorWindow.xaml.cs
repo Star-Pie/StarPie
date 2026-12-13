@@ -419,20 +419,6 @@ public partial class SubActionEditorWindow : Window
 		}
 	}
 
-	private void SubTestOcr_Click(object sender, RoutedEventArgs e)
-	{
-		OcrManager.StartCaptureAndRecognize();
-	}
-
-	private void SubOpenOcrSettings_Click(object sender, RoutedEventArgs e)
-	{
-		OcrSettingsDialog dlg = new OcrSettingsDialog
-		{
-			Owner = this
-		};
-		dlg.ShowDialog();
-	}
-
 	private void SubPickShellTool_Click(object sender, RoutedEventArgs e)
 	{
 		if (sender is FrameworkElement { DataContext: SubSlotViewModel vm })

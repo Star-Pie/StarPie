@@ -121,8 +121,7 @@ internal static class PluginManifestReader
     /// 边界查一次，系统内部不复查。</item>
     /// </list>
     /// <para>
-    /// 这不构成安全边界：往来源区放文件需要对安装目录的写权限；而真正决定「能不能认领顶层类型」
-    /// 的是登记表里的 <c>Official</c> 标记，那只由宿主自己写，插件的任何声明都影响不了它。
+    /// 放行保留前缀不赋予插件额外的动作权限。
     /// </para>
     /// </param>
     public static bool Validate(
@@ -153,6 +152,12 @@ internal static class PluginManifestReader
         {
             failure = PluginScanFailure.InvalidIdFormat;
             error = $"id=\"{manifest.Id}\" 不是合法的反向域名格式（全小写，至少两级，如 com.example.mytool）。";
+            return false;
+        }
+        if (PluginPaths.UsesRetiredNamespace(manifest.Id))
+        {
+            failure = PluginScanFailure.ReservedIdPrefix;
+            error = I18n.T("RetiredPlugin");
             return false;
         }
         if (!allowReservedIdPrefix && PluginPaths.IsReservedPluginId(manifest.Id))
@@ -373,20 +378,8 @@ internal static class PluginManifestReader
         string? license,
         IReadOnlyList<string> capabilities,
         string targetFramework,
-        string? entryType,
-        string? typeClaims = null)
+        string? entryType)
     {
-        List<PluginTypeClaim> claims = PluginTypeClaim.ParseAll(typeClaims, out List<string> malformed);
-
-        if (malformed.Count > 0)
-        {
-            // 半残的认领串绝不能静默接受：被丢掉的段意味着某个动作类型没人认领，
-            // 用户看到的是「这个动作按下去没反应」，而日志里一个字都没有。
-            AppLogger.LogWarn(
-                $"[plugin] {pluginId} 的 {PluginApi.TypeClaimsMetadataKey} 里有 {malformed.Count} 段无法解析，已丢弃：" +
-                $"{string.Join(" | ", malformed)}。正确写法形如 \"Command=command;Hotkey=hotkey\"。");
-        }
-
         return new PluginManifest
         {
             SchemaVersion = PluginApi.ManifestSchemaVersion,
@@ -405,7 +398,6 @@ internal static class PluginManifestReader
             Platform = "win-x64",
             EntryType = entryType,
             Capabilities = new List<string>(capabilities),
-            ClaimedTypes = claims,
             Contributions = new PluginContributions { Actions = true },
         };
     }

@@ -55,8 +55,8 @@ internal static class ActionPanelHotkey
     internal static bool TryParse(string? value, out uint key, out ModifierKeys modifiers)
     {
         key = 0; modifiers = ModifierKeys.None;
-        if (string.IsNullOrWhiteSpace(value) || !Plugins.InputPanelHotkey.TryNormalize(value, out var normalized)) return false;
-        var parsed = ActionExecutor.ParseHotkey(normalized);
+        if (string.IsNullOrWhiteSpace(value) || !InputPanelHotkey.TryNormalize(value, out var normalized)) return false;
+        var parsed = InputActions.ParseHotkey(normalized);
         if (parsed.Steps.Count != 1 || !ProfileTriggerRouter.IsAllowedKeyboardTrigger(parsed.MainKey)) return false;
         key = parsed.MainKey;
         foreach (var modifier in parsed.Modifiers)

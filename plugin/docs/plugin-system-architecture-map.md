@@ -52,7 +52,6 @@ flowchart LR
     SCAN["扫描已安装插件<br/>PluginScanner.ScanInstalledPlugin()"]
     MANIFEST["读取清单<br/>PluginManifestReader.TryLoad() / Validate()"]
     STORE["读取登记快照<br/>PluginRegistryStore.SnapshotEntries()"]
-    CLAIM["重建类型认领表<br/>PluginActionClaimRegistry.Rebuild()"]
 
     RUNTIME["统一调用运行时<br/>PluginRuntime"]
     PATHREG["调用路径注册表<br/>PluginPathRegistry"]
@@ -87,7 +86,6 @@ flowchart LR
     SYNC --> SCAN
     SCAN --> MANIFEST
     SYNC --> STORE
-    H --> CLAIM
 
     H --> RUNTIME
     RUNTIME --> PATHREG
@@ -138,7 +136,6 @@ flowchart LR
 ```mermaid
 flowchart LR
     EXT_EXEC["执行动作<br/>ActionExecutor.Execute(ActionItem)"] --> PH_EXEC["派发插件动作<br/>PluginHost.ExecutePluginAction()"]
-    EXT_CLAIM["派发认领动作<br/>ActionExecutor.ExecuteClaimedActionItem()"] --> PH_CLAIM["执行历史认领动作<br/>PluginHost.ExecuteClaimedAction()"]
     EXT_EVENT["生成轮盘语义事件<br/>PluginInteractionSession"] --> PH_EVENT["发布交互事件<br/>PluginHost.PublishInteractionEvent"]
 
     PH["插件宿主门面<br/>PluginHost"]
@@ -146,7 +143,6 @@ flowchart LR
     PH --> PH_INIT["初始化<br/>PluginHost.Initialize()"]
     PH --> PH_INSTALL["提交插件安装<br/>PluginHost.CommitInstallAsync()"]
     PH --> PH_EXEC
-    PH --> PH_CLAIM
     PH --> PH_EVENT
     PH --> PH_RUNTIME["统一调用运行时<br/>PluginHost.Runtime<br/>PluginRuntime"]
     PH --> PH_INSTANCES["宿主插件封装表<br/>PluginHost.Instances<br/>Dictionary&lt;string, PluginInstance&gt;"]
@@ -159,17 +155,14 @@ flowchart LR
     SYNC --> SCAN_INSTALLED["扫描已安装插件<br/>PluginScanner.ScanInstalledPlugin()"]
     SYNC --> INSTANCE_CREATE["创建宿主插件封装<br/>new PluginInstance(pluginId, entry, scan)"]
     INSTANCE_CREATE --> PH_INSTANCES
-    PH_INIT --> CLAIM_REBUILD["重建类型认领表<br/>PluginActionClaimRegistry.Rebuild()"]
 
     PH_INSTALL --> SCAN_SELECTED["扫描所选程序集<br/>PluginScanner.ScanSelectedDll()"]
     PH_INSTALL --> COPY_PAYLOAD["复制插件文件<br/>PluginHost.CopyPayload() / CopyDirectory()"]
     PH_INSTALL --> WRITE_MANIFEST["写入插件清单<br/>PluginManifestReader.TryWrite()"]
     PH_INSTALL --> STORE_UPSERT["新增或更新登记<br/>PluginRegistryStore.UpsertEntry()"]
-    PH_INSTALL --> CLAIM_REBUILD_INSTALL["重建类型认领表<br/>PluginActionClaimRegistry.Rebuild()"]
 
     PH_RUNTIME --> RT_CTOR["统一调用运行时<br/>PluginRuntime.PluginRuntime(...)"]
     PH_RUNTIME --> RT_ACTION["执行插件动作<br/>PluginRuntime.ExecuteAction()"]
-    PH_RUNTIME --> RT_CLAIM["执行历史认领动作<br/>PluginRuntime.ExecuteClaimedAction()"]
     PH_RUNTIME --> RT_EVENT["广播旧版轮盘事件<br/>PluginRuntime.RaiseWheelOpening() / RaiseWheelClosed()"]
     PH_RUNTIME --> RT_PUBLISH["发布交互事件<br/>PluginRuntime.PublishInteractionEvent"]
     PH_RUNTIME --> RT_WHEEL["查询轮盘结构<br/>PluginRuntime.QueryWheelStructureAsync()"]
@@ -183,20 +176,14 @@ flowchart LR
     PATH_REG --> WHEEL_PATH["轮盘结构路径<br/>WheelStructurePathModule"]
 
     PH_EXEC --> RT_ACTION
-    PH_CLAIM --> RT_CLAIM
     RT_ACTION --> CALL_ACTION["执行统一调用<br/>PluginCallCoordinator.Invoke()"]
-    RT_CLAIM --> CALL_CLAIM["执行统一调用<br/>PluginCallCoordinator.Invoke()"]
     CALL_ACTION --> ACTION_EXEC["执行动作<br/>ActionExecutionPathModule.Execute()"]
-    CALL_CLAIM --> ACTION_CLAIM["执行认领动作<br/>ActionExecutionPathModule.ExecuteClaimed()"]
     ACTION_EXEC --> REQUEST["复制动作请求<br/>PluginActionRequest.TryCreate()"]
-    ACTION_CLAIM --> REQUEST_CLAIM["创建认领请求<br/>PluginActionRequest.CreateClaimed()"]
     REQUEST --> ENSURE["确保目标插件已加载<br/>PluginActivationCoordinator.EnsureLoaded()"]
-    REQUEST_CLAIM --> ENSURE
     ENSURE --> FIND["插件宿主门面<br/>PluginHost.Find(pluginId)"]
     FIND --> INSTANCE["宿主插件封装<br/>PluginInstance"]
     INSTANCE --> INSTANCE_LOAD["确保目标插件已加载<br/>PluginInstance.EnsureLoaded()"]
     ACTION_EXEC --> LOOKUP["按完整ID查找动作<br/>PluginCatalog.TryGetAction(fullId)"]
-    ACTION_CLAIM --> LOOKUP
     LOOKUP --> VALIDATE["校验参数或清单<br/>PluginParameterValidator.Validate()"]
     VALIDATE --> CUSTOM["校验参数或清单<br/>IActionContribution.Validate()"]
     CUSTOM --> INVOKE["执行统一调用<br/>PluginInvoker.Invoke()"]
@@ -276,8 +263,7 @@ PluginHost
 ├─ 启动与登记
 │  ├─ Initialize()
 │  ├─ SyncFromDisk()
-│  ├─ PluginScanner.ScanInstalledPlugin()
-│  └─ PluginActionClaimRegistry.Rebuild()
+│  └─ PluginScanner.ScanInstalledPlugin()
 │
 ├─ 安装
 │  ├─ CommitInstallAsync()
@@ -297,7 +283,6 @@ PluginHost
 │
 ├─ 动作执行
 │  ├─ ExecutePluginAction()
-│  ├─ ExecuteClaimedAction()
 │  ├─ PluginCatalog.TryGetAction()
 │  ├─ PluginInvoker.Invoke()
 │  └─ IActionContribution.ExecuteAsync()
@@ -345,8 +330,7 @@ App
    │  └─ IStarPiePlugin
    ├─ PluginCatalog
    ├─ PluginRegistryStore
-   ├─ PluginScanner
-   └─ PluginActionClaimRegistry
+   └─ PluginScanner
 ```
 
 ## 3. 宿主启动、扫描和登记
@@ -362,7 +346,6 @@ sequenceDiagram
     participant SCAN as 静态扫描器<br/>PluginScanner.ScanInstalledPlugin()
     participant MANIFEST as 清单校验器<br/>PluginManifestReader.TryLoad()/Validate()
     participant STORE as 插件登记存储<br/>PluginRegistryStore
-    participant CLAIM as 类型认领表<br/>PluginActionClaimRegistry.Rebuild()
 
     APP->>HOST: 初始化插件系统
     HOST->>PATHS: 配置插件目录
@@ -373,7 +356,6 @@ sequenceDiagram
     SCAN->>MANIFEST: 读取并校验 plugin.json/程序集元数据
     SCAN-->>SYNC: 返回静态扫描结果（PluginScanResult）
     SYNC->>STORE: 新增或更新登记：UpsertEntry()
-    HOST->>CLAIM: 按登记快照重建认领表：Rebuild(SnapshotEntries())
     HOST-->>APP: 插件系统就绪
 ```
 
@@ -394,7 +376,6 @@ sequenceDiagram
 | `PluginManifestReader.TryLoad()` | 读取 `plugin.json` 或程序集元数据 |
 | `PluginManifestReader.Validate()` | 校验插件清单 |
 | `PluginRegistryStore.SnapshotEntries()` | 读取持久化登记信息 |
-| `PluginActionClaimRegistry.Rebuild()` | 根据登记表构建历史动作类型认领路由 |
 
 ### 3.2 两类注册表
 
@@ -405,7 +386,6 @@ PluginRegistryStore
    ├─ 安装目录
    ├─ Enabled
    ├─ Official
-   ├─ ClaimedTypes
    ├─ 版本和哈希
    └─ 登记与健康度状态
 
@@ -432,7 +412,6 @@ flowchart TD
     COPY["复制插件文件<br/>PluginHost.CopyPayload() / CopyDirectory()"]
     MANIFEST["写入插件清单<br/>PluginManifestReader.TryWrite()"]
     STORE["新增或更新登记<br/>PluginRegistryStore.UpsertEntry()"]
-    CLAIM["重建类型认领表<br/>PluginActionClaimRegistry.Rebuild()"]
     EVENT["插件可用性变化通知<br/>PluginHost.PluginAvailabilityChanged"]
 
     SETTINGS --> PREPARE
@@ -443,7 +422,6 @@ flowchart TD
     COMMIT --> COPY
     COMMIT --> MANIFEST
     COMMIT --> STORE
-    COMMIT --> CLAIM
     COMMIT --> EVENT
 ```
 
@@ -461,7 +439,6 @@ PluginHost.CopyPayload()
 PluginHost.CopyDirectory()
 PluginManifestReader.TryWrite()
 PluginRegistryStore.UpsertEntry()
-PluginActionClaimRegistry.Rebuild()
 ```
 
 安装流程的边界：
@@ -469,8 +446,8 @@ PluginActionClaimRegistry.Rebuild()
 - 安装不等于加载。
 - 安装不等于启用。
 - `PluginInstallOptions.EnableAfterInstall` 决定安装后是否立即启用。
-- 官方插件可以使用 `starpie.*` ID 和历史动作类型认领。
-- 普通社区插件不能随意认领官方保留的顶层动作类型。
+- 官方插件使用保留 ID，不能接管内置动作。
+- 社区插件与官方插件使用同一动作派发路径。
 - 覆盖安装时清除旧 DLL 和清单，但保留插件的 `data` 和 `settings.json`。
 
 ## 5. 插件首次加载流程
@@ -764,19 +741,14 @@ flowchart TD
     GESTURE["普通手势控制器<br/>GestureController"]
     EXEC["执行动作<br/>ActionExecutor.Execute(ActionItem)"]
 
-    CLAIM_CHECK["判断官方历史类型<br/>PluginHost.IsOfficialClaimedType()"]
-    CLAIM_RESOLVE["解析历史类型认领<br/>PluginHost.TryResolveClaimedType()"]
-    CLAIM_EXEC["执行历史认领动作<br/>PluginHost.ExecuteClaimedAction()"]
 
     PLUGIN_EXEC["派发插件动作<br/>PluginHost.ExecutePluginAction()"]
     RUNTIME_EXEC["执行插件动作<br/>PluginRuntime.ExecuteAction()"]
-    RUNTIME_CLAIM["执行历史认领动作<br/>PluginRuntime.ExecuteClaimedAction()"]
 
     CALLS["执行统一调用<br/>PluginCallCoordinator.Invoke()"]
     ACTION_PATH["执行动作<br/>ActionExecutionPathModule.Execute()"]
-    CLAIM_PATH["执行认领动作<br/>ActionExecutionPathModule.ExecuteClaimed()"]
 
-    REQUEST["复制动作请求<br/>PluginActionRequest.TryCreate() / CreateClaimed()"]
+    REQUEST["复制动作请求<br/>PluginActionRequest.TryCreate()"]
     ACTIVATE["确保目标插件已加载<br/>PluginActivationCoordinator.EnsureLoaded()"]
     CATALOG_GET["按完整ID查找动作<br/>PluginCatalog.TryGetAction()"]
     PARAMS["校验参数或清单<br/>PluginParameterValidator.Validate()"]
@@ -787,18 +759,12 @@ flowchart TD
     HEALTH["记录调用健康状态<br/>PluginInstance.RecordInvoke()"]
 
     GESTURE --> EXEC
-    EXEC --> CLAIM_CHECK
-    CLAIM_CHECK -->|历史顶层类型| CLAIM_RESOLVE
-    CLAIM_RESOLVE --> CLAIM_EXEC
-    CLAIM_EXEC --> RUNTIME_CLAIM
-    RUNTIME_CLAIM --> CALLS
-    CALLS --> CLAIM_PATH
-    CLAIM_CHECK -->|Type=Plugin| PLUGIN_EXEC
+    EXEC -->|Type=Plugin| PLUGIN_EXEC
+    EXEC -->|原生动作| NATIVE["NativeActionDispatcher.Dispatch()"]
     PLUGIN_EXEC --> RUNTIME_EXEC
     RUNTIME_EXEC --> CALLS
     CALLS --> ACTION_PATH
     ACTION_PATH --> REQUEST
-    CLAIM_PATH --> REQUEST
     REQUEST --> ACTIVATE
     ACTIVATE --> CATALOG_GET
     CATALOG_GET --> PARAMS
@@ -809,7 +775,7 @@ flowchart TD
     RESULT --> HEALTH
 ```
 
-![动作执行主路径](../pictures/9.动作执行主路径.png)
+> [旧版动作执行图](../pictures/9.动作执行主路径.png)仅供历史对照，当前路径以本节 Mermaid 图为准。
 
 
 实际调用链：
@@ -817,10 +783,7 @@ flowchart TD
 ```text
 GestureController
 └─ ActionExecutor.Execute(ActionItem)
-   ├─ PluginHost.IsOfficialClaimedType()
-   │  └─ PluginHost.TryResolveClaimedType()
-   │     └─ PluginActionClaimRegistry.TryResolve()
-   │        └─ PluginHost.ExecuteClaimedAction()
+   ├─ 原生动作 → NativeActionDispatcher.Dispatch() → 原生功能模块
    │
    └─ PluginHost.ExecutePluginAction()
       └─ PluginRuntime.ExecuteAction()
@@ -1082,12 +1045,12 @@ flowchart LR
     URL["请求打开网址<br/>PluginHostActionInvoker.OpenUrl()"]
     CLIP["请求写入剪贴板<br/>PluginHostActionInvoker.SetClipboardText()"]
 
-    EXEC_HOTKEY["执行快捷键输入<br/>ActionExecutor.ExecuteHotkey()"]
-    EXEC_TEXT["执行文本输入<br/>ActionExecutor.SendTextInput()"]
-    EXEC_LAUNCH["执行程序启动<br/>ActionExecutor.ExecuteLaunch()"]
-    EXEC_FOLDER["执行文件夹操作<br/>ActionExecutor.ExecuteFolder()"]
-    EXEC_URL["执行网址打开<br/>ActionExecutor.ExecuteWebUrl()"]
-    EXEC_CLIP["安全写入剪贴板<br/>ActionExecutor.SafeSetClipboardText()"]
+    EXEC_HOTKEY["执行快捷键输入<br/>InputActions.ExecuteHotkey()"]
+    EXEC_TEXT["执行文本输入<br/>InputActions.SendTextInput()"]
+    EXEC_LAUNCH["执行程序启动<br/>LaunchActions.ExecuteLaunch()"]
+    EXEC_FOLDER["执行文件夹操作<br/>LaunchActions.ExecuteFolder()"]
+    EXEC_URL["执行网址打开<br/>LaunchActions.ExecuteWebUrl()"]
+    EXEC_CLIP["安全写入剪贴板<br/>ClipboardActions.SafeSetClipboardText()"]
 
     PLUGIN --> HOSTAPI
     HOSTAPI --> INVOKER
@@ -1114,7 +1077,7 @@ flowchart LR
 插件 IActionContribution.ExecuteAsync()
 └─ _context.Host.SendHotkey(...)
    └─ PluginHostActionInvoker.SendHotkey()
-      └─ ActionExecutor.ExecuteHotkey()
+      └─ InputActions.ExecuteHotkey()
 ```
 
 适配层位于：
@@ -1165,7 +1128,6 @@ flowchart LR
 
 ```text
 PluginRuntime.ExecuteAction()
-PluginRuntime.ExecuteClaimedAction()
 ```
 
 实现：
@@ -1224,7 +1186,7 @@ flowchart TB
     SDK["初始化<br/>IStarPiePlugin.Initialize() / IActionContribution.ExecuteAsync()"]
     INVOKER["执行统一调用<br/>PluginInvoker.Invoke()"]
     SERVICE["请求发送快捷键<br/>PluginHostActionInvoker.SendHotkey() / Launch() / OpenFolder()"]
-    CORE["执行快捷键输入<br/>ActionExecutor.ExecuteHotkey() / ExecuteLaunch() / ExecuteFolder()"]
+    CORE["复用原生模块<br/>InputActions / LaunchActions / ShellActions"]
 
     APP --> HOST
     HOST --> RUNTIME
@@ -1256,7 +1218,7 @@ flowchart TB
 | SDK 契约层 | `IStarPiePlugin`、`IActionContribution` | 插件实现的公共接口 |
 | 调度层 | `PluginInvoker` | 超时、取消、后台执行和失败统计 |
 | 宿主服务层 | `PluginHostActionInvoker` | 将 SDK 调用转到主程序功能 |
-| 主程序执行层 | `ActionExecutor`、`WindowTiler` 等 | 执行真实系统操作 |
+| 主程序执行层 | `InputActions`、`LaunchActions`、`WindowTiler` 等 | 执行真实系统操作 |
 
 ## 16. 关键类和方法速查
 
@@ -1266,7 +1228,6 @@ flowchart TB
 | `PluginHost.SyncFromDisk()` | `WinPieGestures/Plugin/PluginHost.cs` | 同步磁盘插件和登记表 |
 | `PluginHost.CommitInstallAsync()` | `WinPieGestures/Plugin/PluginHost.cs` | 完成插件安装登记 |
 | `PluginHost.ExecutePluginAction()` | `WinPieGestures/Plugin/PluginHost.cs` | 执行标准 `Plugin` 动作 |
-| `PluginHost.ExecuteClaimedAction()` | `WinPieGestures/Plugin/PluginHost.cs` | 执行官方插件认领的历史动作 |
 | `PluginHost.DisableAsync()` | `WinPieGestures/Plugin/PluginHost.cs` | 停用并等待插件结束 |
 | `PluginRuntime.ExecuteAction()` | `WinPieGestures/Plugin/PluginRuntime.cs` | 进入动作调用路径 |
 | `PluginRuntime.NotifyPluginStopping()` | `WinPieGestures/Plugin/PluginRuntime.cs` | 广播插件停止事件 |
@@ -1293,10 +1254,11 @@ flowchart TB
 | `PluginHostActionInvoker.SendHotkey()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将 SDK 快捷键调用转到宿主 |
 | `PluginHostActionInvoker.Launch()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将启动程序调用转到宿主 |
 | `PluginHostActionInvoker.OpenFolder()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将打开文件夹调用转到宿主 |
-| `ActionExecutor.Execute()` | `WinPieGestures/ActionExecutor.cs` | 主程序动作总入口 |
-| `ActionExecutor.ExecuteHotkey()` | `WinPieGestures/ActionExecutor.cs` | 执行快捷键模拟 |
-| `ActionExecutor.ExecuteLaunch()` | `WinPieGestures/ActionExecutor.cs` | 执行程序启动 |
-| `ActionExecutor.ExecuteFolder()` | `WinPieGestures/ActionExecutor.cs` | 执行文件夹打开 |
+| `ActionExecutor.ExecuteCore()` | `WinPieGestures/ActionExecutor.cs` | 队列与同步路径的共用分流入口 |
+| `NativeActionDispatcher.Dispatch()` | `WinPieGestures/NativeActions/NativeActionDispatcher.cs` | 分派十三种原生动作 |
+| `InputActions.ExecuteHotkey()` | `WinPieGestures/NativeActions/InputActions.cs` | 执行快捷键模拟 |
+| `LaunchActions.ExecuteLaunch()` | `WinPieGestures/NativeActions/LaunchActions.cs` | 执行程序启动 |
+| `LaunchActions.ExecuteFolder()` | `WinPieGestures/NativeActions/LaunchActions.cs` | 执行文件夹打开 |
 
 ## 17. 一句话总结
 
@@ -1308,7 +1270,7 @@ PluginInstance 负责单插件生命周期；
 PluginCatalog 负责运行时贡献点；
 PluginContext 负责 SDK 边界；
 PluginInvoker 负责安全执行；
-ActionExecutor 等主程序类负责真正的宿主功能。
+ActionExecutor 负责队列和分流；NativeActionDispatcher 负责原生动作分派；底层模块提供宿主功能。
 ```
 
 插件可以拥有自己的业务逻辑，但不能越过 `IPluginContext` 直接访问主程序内部类型。

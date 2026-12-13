@@ -70,7 +70,6 @@ public partial class SettingsWindow
         // 系统设置与关于页
         ("LanguageTitleText", "LanguageDescText"),
         ("UiFontTitle", "UiFontHint"),
-        ("OcrCardTitleText", "OcrCardDescText"),
         ("StartInTrayTitle", "StartInTrayHint"),
         ("StartupTitleText", "StartupDescText"),
         ("AutoStartAsAdminTitleText", "AutoStartAsAdminDescText"),

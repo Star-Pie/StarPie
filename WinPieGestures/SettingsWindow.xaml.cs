@@ -1645,7 +1645,6 @@ public partial class SettingsWindow : Window
 		if (UpdatePkgLightweightRadio != null) UpdatePkgLightweightRadio.IsChecked = !isStandalone;
 
 		UpdateSoftwareUpdateStatusUi();
-		UpdateOcrBadgeUi();
 		UpdateRollbackBadgeAndCandidates();
 		UpdateLayerSwitchTriggerUi();
 		UpdateStudioLayout();
@@ -1737,27 +1736,6 @@ public partial class SettingsWindow : Window
 				? I18n.T("UpdateLastCheckNever")
 				: ConfigManager.CurrentConfig.LastCheckUpdateTime;
 			UpdateStatusDescText.Text = string.Format(I18n.T("UpdateStatusCurrentVerDescFmt"), AppVersionInfo.DisplayVersion, lastCheck);
-		}
-	}
-
-	private void UpdateOcrBadgeUi()
-	{
-		if (Tab4OcrProviderBadge == null && FocusOcrStatusText == null) return;
-		OcrSettings cfg = ConfigManager.CurrentConfig?.OcrConfig ?? new OcrSettings();
-		string prov = cfg.Provider switch
-		{
-			"Ai" => string.IsNullOrWhiteSpace(cfg.AiModel) ? I18n.T("OcrProviderAi") : $"{I18n.T("OcrProviderAi")} ({cfg.AiModel})",
-			"Custom" => I18n.T("OcrProviderCustom"),
-			"Cloud" => $"☁️ {cfg.CloudProvider} Cloud OCR",
-			_ => $"🖥️ {I18n.T("OcrBadgeLocalEngine")}"
-		};
-		if (Tab4OcrProviderBadge != null)
-		{
-			Tab4OcrProviderBadge.Text = prov;
-		}
-		if (FocusOcrStatusText != null)
-		{
-			FocusOcrStatusText.Text = string.Format(I18n.T("FocusOcrStatusFmt"), prov);
 		}
 	}
 
@@ -1854,11 +1832,7 @@ public partial class SettingsWindow : Window
 		}
 		UpdateStudioMode(isSimple);
 
-		// 4. Tab 3 高级系统: 隐藏低频 OCR接口/内存/备份/日志卡片
-		if (Tab3_OcrCardBorder != null)
-		{
-			Tab3_OcrCardBorder.Visibility = isSimple ? Visibility.Collapsed : Visibility.Visible;
-		}
+		// 4. Tab 3 高级系统: 隐藏低频备份/日志卡片
 		if (Tab3_MemoryCardBorder != null)
 		{
 			Tab3_MemoryCardBorder.Visibility = Visibility.Visible;
@@ -2615,23 +2589,6 @@ public partial class SettingsWindow : Window
 		if (ContributorsRepoText != null)
 		{
 			ContributorsRepoText.Text = I18n.T("ContributorsRepo");
-		}
-		if (OcrCardTitleText != null)
-		{
-			OcrCardTitleText.Text = I18n.T("OcrCardTitle");
-		}
-		if (OcrCardDescText != null)
-		{
-			OcrCardDescText.Text = I18n.T("OcrCardDesc");
-		}
-		UpdateOcrBadgeUi();
-		if (Tab4TestOcrBtn != null)
-		{
-			Tab4TestOcrBtn.Content = I18n.T("BtnTestOcr");
-		}
-		if (Tab4ConfigOcrBtn != null)
-		{
-			Tab4ConfigOcrBtn.Content = I18n.T("BtnConfigOcr");
 		}
 		if (AutoStartAsAdminTitleText != null)
 		{
@@ -3491,8 +3448,6 @@ public partial class SettingsWindow : Window
 		if (FocusSwitchSlot2Btn != null) FocusSwitchSlot2Btn.Content = I18n.T("FocusSwitchSlot2Text");
 		if (FocusSwitchSlot3Btn != null) FocusSwitchSlot3Btn.Content = I18n.T("FocusSwitchSlot3Text");
 		if (FocusSwitchSlot4Btn != null) FocusSwitchSlot4Btn.Content = I18n.T("FocusSwitchSlot4Text");
-		if (FocusOcrTestScreenshotBtn != null) { FocusOcrTestScreenshotBtn.Content = I18n.T("FocusOcrTestScreenshotBtnText"); FocusOcrTestScreenshotBtn.ToolTip = I18n.T("FocusOcrTestScreenshotBtnToolTip"); }
-		if (FocusOcrConfigBtn != null) { FocusOcrConfigBtn.Content = I18n.T("FocusOcrConfigBtnText"); FocusOcrConfigBtn.ToolTip = I18n.T("FocusOcrConfigBtnToolTip"); }
 		if (FocusPickShellToolBtn != null) { FocusPickShellToolBtn.Content = I18n.T("FocusPickShellToolBtnText"); FocusPickShellToolBtn.ToolTip = I18n.T("FocusPickShellToolBtnToolTip"); }
 		if (FocusInheritIconLabel != null) FocusInheritIconLabel.Text = I18n.T("FocusInheritIconLabel");
 		if (FocusClearInheritedIconBtn != null) { FocusClearInheritedIconBtn.Content = I18n.T("FocusClearInheritedIconBtnText"); FocusClearInheritedIconBtn.ToolTip = I18n.T("FocusClearInheritedIconBtnToolTip"); }
@@ -3613,8 +3568,6 @@ public partial class SettingsWindow : Window
 		}
 
 		// Tab 3 ToolTips
-		if (Tab4TestOcrBtn != null) Tab4TestOcrBtn.ToolTip = I18n.T("TipTestOcr");
-		if (Tab4ConfigOcrBtn != null) Tab4ConfigOcrBtn.ToolTip = I18n.T("TipConfigOcr");
 		if (TrimMemoryButton != null) TrimMemoryButton.ToolTip = I18n.T("TipTrimMemory");
 		if (SaveNewProfileBtn != null) SaveNewProfileBtn.ToolTip = I18n.T("TipSaveNewProfile");
 		if (RenameProfileBtn != null) RenameProfileBtn.ToolTip = I18n.T("TipRenameProfile");
@@ -3689,8 +3642,8 @@ public partial class SettingsWindow : Window
 		// 动作编辑面板的文案是**代码拼串**（不是 XAML 字面量），所以它只在被**重建**时才换语言。
 		// 这里必须补一次重渲染，否则切完语言会得到「同一个窗口里两种语言并存」：
 		// 侧边栏、页签、按钮都换了，而编辑器里那一整块（插件面板，以及
-		// Hotkey / Launch / WebUrl / Folder / Command / WindowManager / System / Ocr /
-		// ShellTool 九个面板）还停在旧语言 —— 而这一块正是用户改动作时盯着看的地方。
+		// Hotkey / Launch / WebUrl / Folder / Command / WindowManager / System /
+		// ShellTool 八个面板）还停在旧语言 —— 而这一块正是用户改动作时盯着看的地方。
 		// 用 IsLoaded 挡住构造期那次调用：那时编辑器还没起来，重跑没有意义，
 		// 平白多走一遍初始化路径也没有好处。UpdateFocusEditorUi 自带重入守卫且幂等，
 		// 与它 40+ 个调用点走的是同一条路。
@@ -3773,7 +3726,6 @@ public partial class SettingsWindow : Window
 		catch
 		{
 		}
-		_ = Dispatcher.BeginInvoke(new Action(TryPromptOfficialPluginsOnboarding), System.Windows.Threading.DispatcherPriority.Background);
 	}
 
 	private void NavTab_Checked(object sender, RoutedEventArgs e)
@@ -4192,7 +4144,6 @@ public partial class SettingsWindow : Window
 
 		// 官方插件的安装/启用/停用/卸载可能发生在后台目录同步线程，
 		// 动作类型下拉必须在同一 UI 线程即时重建，避免列表与实际派发路由不一致。
-		UpdateOnboardingBannerVisibility();
 		RefreshSlots();
 		RefreshGestureMappings();
 		UpdateFocusEditorUi();
@@ -6232,7 +6183,6 @@ public partial class SettingsWindow : Window
 
 			ActionItem displayItem = (isInherited && effectiveInheritedAction != null) ? effectiveInheritedAction : item;
 
-			UpdateFocusActionUnavailableHint(displayItem);
 
 			if (isFixed)
 			{
@@ -6447,7 +6397,6 @@ public partial class SettingsWindow : Window
 			{
 				"String" => "Text",
 				"OpenFolder" => "Folder",
-				"ScreenOcr" => "Ocr",
 				"Url" => "WebUrl",
 				_ => rawType
 			};
@@ -6487,7 +6436,6 @@ public partial class SettingsWindow : Window
 			if (FocusCommandPanel != null) FocusCommandPanel.Visibility = type == "Command" ? Visibility.Visible : Visibility.Collapsed;
 			if (FocusWindowManagerPanel != null) FocusWindowManagerPanel.Visibility = isWindowManager ? Visibility.Visible : Visibility.Collapsed;
 			if (FocusSystemPanel != null) FocusSystemPanel.Visibility = type == "System" ? Visibility.Visible : Visibility.Collapsed;
-			if (FocusOcrPanel != null) FocusOcrPanel.Visibility = (type == "Ocr" || type == "ScreenOcr") ? Visibility.Visible : Visibility.Collapsed;
 			if (FocusPluginPanel != null) FocusPluginPanel.Visibility = (type == PluginActionBinding.TypeName) ? Visibility.Visible : Visibility.Collapsed;
 			if (type == PluginActionBinding.TypeName) RefreshFocusPluginPanel(displayItem);
 			RefreshActionPanelSettings(displayItem);
@@ -7473,22 +7421,6 @@ public partial class SettingsWindow : Window
 		RefreshPluginManagerUi();
 	}
 
-	private void UpdateFocusActionUnavailableHint(ActionItem displayItem)
-	{
-		if (FocusActionUnavailableText == null || FocusActionUnavailableBanner == null) return;
-
-		if (!string.IsNullOrWhiteSpace(displayItem.Type) &&
-			!string.Equals(displayItem.Type, PluginActionBinding.TypeName, StringComparison.Ordinal) &&
-			PluginHost.IsOfficialClaimedType(displayItem.Type) &&
-			!PluginHost.IsClaimedTypeAvailable(displayItem.Type, out string reason))
-		{
-			FocusActionUnavailableText.Text = "⚠️ " + reason;
-			FocusActionUnavailableBanner.Visibility = Visibility.Visible;
-			return;
-		}
-
-		FocusActionUnavailableBanner.Visibility = Visibility.Collapsed;
-	}
 	// ==================== 🧩 插件与扩展 ====================
 
 	/// <summary>
@@ -7764,7 +7696,6 @@ public partial class SettingsWindow : Window
 		RenderOfficialPluginItems();
 
 		RefreshPluginCandidatesUi();
-		UpdateOnboardingBannerVisibility();
 	}
 
 	/// <summary>
@@ -8412,18 +8343,6 @@ public partial class SettingsWindow : Window
 		else if ((newType == "WebUrl" || newType == "Url") && string.IsNullOrEmpty(item.IconKey))
 		{
 			item.IconKey = "Globe";
-		}
-		else if (newType == "Ocr" || newType == "ScreenOcr")
-		{
-			item.Type = "Ocr";
-			if (ActionNameDefaults.IsAutoFilled(item.Name))
-			{
-				item.Name = "截屏识字";
-			}
-			if (string.IsNullOrEmpty(item.IconKey))
-			{
-				item.IconKey = "Scan";
-			}
 		}
 		else if (newType == "ShellTool")
 		{
@@ -9436,27 +9355,6 @@ public partial class SettingsWindow : Window
 		}
 	}
 
-	private void FocusTestOcr_Click(object sender, RoutedEventArgs e)
-	{
-		OcrManager.StartCaptureAndRecognize();
-	}
-
-	private void FocusOpenOcrSettings_Click(object sender, RoutedEventArgs e)
-	{
-		OcrSettingsDialog dlg = new OcrSettingsDialog();
-		dlg.Owner = this;
-		if (dlg.ShowDialog() == true)
-		{
-			UpdateFocusEditorUi();
-			UpdateOcrBadgeUi();
-		}
-	}
-
-	private void TestOcrSnippet_Click(object sender, RoutedEventArgs e)
-	{
-		OcrManager.StartCaptureAndRecognize();
-	}
-
 	private void FocusPickInheritProgram_Click(object sender, RoutedEventArgs e)
 	{
 		ActionItem? item = GetCurrentFocusActionItem();
@@ -9693,7 +9591,6 @@ public partial class SettingsWindow : Window
 				{
 					"WebUrl" or "Url" => IconHelper.GetSvgPathByKey("Browser") ?? IconHelper.GetSvgPathByKey("ShowDesktop"),
 					"Folder" or "OpenFolder" => IconHelper.GetSvgPathByKey("Folder"),
-					"Ocr" or "ScreenOcr" => "M2,4C2,2.89 2.9,2 4,2H8V4H4V8H2V4M22,4V8H20V4H16V2H20C21.1,2 22,2.89 22,4M2,20V16H4V20H8V22H4C2.9,22 2,21.1 2,20M20,20H16V22H20C21.1,22 22,21.1 22,20V16H20V20M7,7H17V9H13V17H11V9H7V7Z",
 					"System" when !string.IsNullOrEmpty(subItem.Parameter) => IconHelper.GetSvgPathByKey(subItem.Parameter),
 					_ => ""
 				};
@@ -20578,125 +20475,6 @@ public partial class SettingsWindow : Window
 		}
 	}
 
-	private bool _isOnboardingPromptActive;
-
-	private void TryPromptOfficialPluginsOnboarding()
-	{
-		if (_isOnboardingPromptActive || _resourcesReleased || !_isUiInitialized) return;
-
-		// 确保首次引导检查发生在 PluginHost.Initialize 完成、PluginPaths.Configure 生效之后
-		if (!PluginHost.IsInitialized)
-		{
-			PluginHost.Initialize();
-		}
-
-		if (!OfficialPluginOnboarding.ShouldPrompt(out _))
-		{
-			UpdateOnboardingBannerVisibility();
-			return;
-		}
-
-		_isOnboardingPromptActive = true;
-		try
-		{
-			var dialog = new OfficialPluginsOnboardingDialog
-			{
-				Owner = this,
-				WindowStartupLocation = WindowStartupLocation.CenterOwner
-			};
-			dialog.ShowDialog();
-			if (dialog.OfflineImportRequested)
-			{
-				SwitchToTab(5);
-				InstallPluginButton_Click(this, new RoutedEventArgs());
-			}
-		}
-		catch (Exception ex)
-		{
-			AppLogger.LogWarn($"[plugin] 引导安装官方插件弹窗异常：{ex.Message}");
-		}
-		finally
-		{
-			_isOnboardingPromptActive = false;
-			UpdateOnboardingBannerVisibility();
-			HandlePluginAvailabilityChanged();
-			RenderOfficialPluginItems();
-		}
-	}
-
-	private void UpdateOnboardingBannerVisibility()
-	{
-		if (OfficialPluginsOnboardingBanner == null) return;
-
-		if (!PluginHost.IsInitialized || !PluginHost.IsEnabled || ConfigManager.CurrentConfig?.Plugins?.EnablePluginSystem != true || PluginHost.IsSafeModeActive)
-		{
-			OfficialPluginsOnboardingBanner.Visibility = Visibility.Collapsed;
-			return;
-		}
-
-		List<string> missing = OfficialPluginOnboarding.GetMissingPluginIds();
-		if (missing.Count == 0)
-		{
-			OfficialPluginsOnboardingBanner.Visibility = Visibility.Collapsed;
-		}
-		else
-		{
-			OfficialPluginsOnboardingBanner.Visibility = Visibility.Visible;
-			if (OnboardingBannerTitleText != null)
-			{
-				OnboardingBannerTitleText.Text = I18n.T("PluginsOnboardingBannerTitle");
-			}
-			if (OnboardingBannerSubheaderText != null)
-			{
-				OnboardingBannerSubheaderText.Text = I18n.TF("PluginsOnboardingBannerText", missing.Count);
-			}
-			if (OnboardingBannerInstallButton != null)
-			{
-				OnboardingBannerInstallButton.Content = I18n.T("PluginsOnboardingBannerButton");
-			}
-		}
-	}
-
-	private void OnboardingBannerInstallButton_Click(object sender, RoutedEventArgs e)
-	{
-		if (!PluginHost.IsInitialized)
-		{
-			PluginHost.Initialize();
-		}
-
-		if (!EnsurePluginSystemReady()) return;
-
-		try
-		{
-			var dialog = new OfficialPluginsOnboardingDialog
-			{
-				Owner = this,
-				WindowStartupLocation = WindowStartupLocation.CenterOwner
-			};
-			dialog.ShowDialog();
-			if (dialog.OfflineImportRequested)
-			{
-				SwitchToTab(5);
-				InstallPluginButton_Click(this, new RoutedEventArgs());
-			}
-		}
-		catch (Exception ex)
-		{
-			AppLogger.LogWarn($"[plugin] 引导安装官方插件弹窗异常：{ex.Message}");
-			AppMessageBox.Show(
-				this,
-				I18n.TF("PluginsOnboardingOpenDialogFailed", ex.Message),
-				I18n.T("PluginsOfficialMsgTitle"),
-				MessageBoxButton.OK,
-				MessageBoxImage.Warning);
-		}
-		finally
-		{
-			UpdateOnboardingBannerVisibility();
-			HandlePluginAvailabilityChanged();
-			RenderOfficialPluginItems();
-		}
-	}
 }
 
 public class GitHubContributorInfo

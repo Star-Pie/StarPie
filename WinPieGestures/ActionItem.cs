@@ -98,6 +98,9 @@ public class ActionItem
 	public WheelPortalTarget? PortalTarget { get; set; }
 
 	[System.Text.Json.Serialization.JsonIgnore]
+	internal bool IsMenuActionAvailable => Type != "Plugin" || Plugins.PluginHost.IsMenuActionAvailable(this);
+
+	[System.Text.Json.Serialization.JsonIgnore]
 	internal bool IsWheelPortal => string.Equals(Type, "OpenWheel", StringComparison.OrdinalIgnoreCase);
 
 	[System.Text.Json.Serialization.JsonIgnore]

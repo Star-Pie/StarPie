@@ -12,12 +12,17 @@ internal static class Program
     {
         Name = "Launch " + version, Version = version, ApiVersion = api, TargetFramework = framework, MinHostVersion = minimum,
         AssetName = "Launch-" + version + ".spkg", ReleaseTag = "test", PackageUrl = "https://github.com/Star-Pie/StarPie-Official-Plugins/releases/download/test/Launch-" + version + ".spkg",
-        Size = 100, Sha256 = new string('a',64), Capabilities = new() { "Process" }, TypeClaims = new() { "Launch=launch" },
+        Size = 100, Sha256 = new string('a',64), Capabilities = new() { "Process" },
     };
-    static OfficialPluginCatalogEntry Entry(params OfficialPluginModule[] releases) => new() { Id = "starpie.builtin.launch", Versions = releases.ToList() };
+    static OfficialPluginCatalogEntry Entry(params OfficialPluginModule[] releases) => new() { Id = "starpie.plugin.catalogfixture", Versions = releases.ToList() };
     static OfficialPluginCatalog Catalog(OfficialPluginCatalogEntry entry) => new() { SchemaVersion = 2, ReleaseTag = "test", Modules = new() { entry } };
     static void Reject(Action call) { try { call(); throw new Exception("catalog unexpectedly accepted"); } catch(InvalidDataException) { checks++; } }
-    static async Task Main()
+    static async Task<int> Main()
+    {
+        try { await Run(); return 0; }
+        catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+    static async Task Run()
     {
         Environment.SetEnvironmentVariable("LOCALAPPDATA",Path.Combine(Path.GetTempPath(),"StarPie-CatalogTests-"+Guid.NewGuid().ToString("N")));
         VerifyMajorHostUpgrade();
@@ -25,7 +30,13 @@ internal static class Program
         var high = new OfficialPluginEnvironment("1.8.0-beta.5","1.8","net8.0-windows10.0.19041.0");
         var old = Release("1.0.1","1.8.0-beta.1"); var latest = Release("1.1.0","1.8.0-beta.5","1.8");
         var entry = Entry(latest,old); var catalog = Catalog(entry);
+        var retired = Entry(Release("1.0.0", "1.0.0"));
+        retired.Id = "starpie.builtin.launch";
+        catalog.Modules.Add(retired);
         OfficialPluginClient.ValidateCatalog(catalog);
+        Check(catalog.Modules.Single() == entry, "mixed catalog preserves active modules and excludes retired ones");
+        var refused = await OfficialPluginClient.InstallAsync(retired.Versions.Single());
+        Check(!refused.Success && refused.Error == I18n.T("RetiredPlugin"), "retired package rejected before download");
         Check(OfficialPluginVersionSelector.Select(entry,low).Compatible == old,"first install on older host chooses historical compatible package");
         Check(OfficialPluginVersionSelector.Select(entry,high).Compatible == latest,"new host chooses latest compatible package");
         Check(OfficialPluginVersionSelector.Select(entry,low).Latest == latest,"retains unsupported latest metadata");
@@ -77,7 +88,45 @@ internal static class Program
         var nullApi=Release("1.0.0","1.8.0-beta.1");nullApi.ApiVersion=null!;Reject(()=>OfficialPluginClient.ValidateCatalog(Catalog(Entry(nullApi))));
         var nullAsset=Release("1.0.0","1.8.0-beta.1");nullAsset.AssetName=null!;Reject(()=>OfficialPluginClient.ValidateCatalog(Catalog(Entry(nullAsset))));
         var nullHash=Release("1.0.0","1.8.0-beta.1");nullHash.Sha256=null!;Reject(()=>OfficialPluginClient.ValidateCatalog(Catalog(Entry(nullHash))));
+        await VerifyRetiredNamespace();
         Console.WriteLine($"PASS: {checks} catalog/compatibility/cache checks; no network or GUI.");
+    }
+
+    static async Task VerifyRetiredNamespace()
+    {
+        const string unknown = "starpie.builtin.future", nested = "StarPie.BuiltIn.launch.next";
+        const string current = "starpie.plugin.ocr", similar = "starpie.builtin-tools.example";
+        OfficialPluginCatalogEntry Package(string id) => new() { Id = id, Versions = [Release("1.0.0", "1.0.0")] };
+        var rejected = Package(unknown);
+        var catalog = new OfficialPluginCatalog { SchemaVersion = 2, ReleaseTag = "test",
+            Modules = [rejected, Package(current), Package(nested), Package(similar)] };
+        File.WriteAllText(PluginPaths.OfficialCatalogCacheFile, JsonSerializer.Serialize(new OfficialPluginCatalogCache { Catalog = catalog }));
+        OfficialPluginClient.ValidateCatalog(catalog);
+        Check(catalog.Modules.Select(m => m.Id).SequenceEqual([current, similar]), "catalog excludes the whole builtin namespace but not adjacent prefixes");
+        Check(OfficialPluginClient.TryLoadCachedCatalog(out var cached, out _, out _) &&
+            cached.Modules.Select(m => m.Id).SequenceEqual([current, similar]), "cached catalog uses the same namespace gate");
+        var refused = await OfficialPluginClient.InstallAsync(rejected.Versions.Single(), new CancellationToken(canceled: true));
+        Check(!refused.Success && refused.Error == I18n.T("RetiredPlugin"), "unlisted builtin rejected before download");
+        rejected.Versions.Single().Sha256 = "invalid";
+        Reject(() => OfficialPluginClient.ValidateCatalog(Catalog(rejected)));
+
+        var manifest = new StarPie.Plugin.PluginManifest { Id = unknown };
+        Check(!PluginManifestReader.Validate(manifest, out var failure, out var error, allowReservedIdPrefix: true) &&
+            failure == PluginScanFailure.ReservedIdPrefix && error == I18n.T("RetiredPlugin"), "official status cannot bypass manifest gate");
+        var result = PluginHost.CommitInstall(new PluginScanResult { Accepted = true, Manifest = manifest },
+            new PluginInstallOptions { Acknowledged = true, Official = true });
+        Check(!result.Success && result.Error == I18n.T("RetiredPlugin") && PluginRegistryStore.FindEntry(unknown) == null,
+            "prevalidated package cannot bypass host install gate");
+
+        foreach (string id in new[] { unknown, nested })
+            PluginRegistryStore.UpsertEntry(new PluginRegistryEntry { Id = id, Enabled = true, Official = true });
+        Check(!ActionTypeCatalog.ShouldShowPluginActionType(), "unknown builtin registrations do not expose a plugin picker");
+        Check(!PluginRegistryStore.HasRetiredEntries(), "blocked namespace alone never schedules file deletion");
+        PluginRegistryStore.UpsertEntry(new PluginRegistryEntry { Id = current, Official = true });
+        PluginHost.SyncFromDisk();
+        Check(PluginHost.Find(unknown) == null && PluginHost.Find(nested) == null && PluginHost.Find(current) != null,
+            "startup sync excludes unknown builtin registrations and keeps current OCR");
+        Check(PluginRegistryStore.FindEntry(unknown)?.Enabled == true, "runtime exclusion does not rewrite registrations");
     }
 
     static void VerifyMajorHostUpgrade()
@@ -102,12 +151,23 @@ internal static class Program
         Check(manifests.Length > 0, "pinned official plugin sources are present for compatibility verification");
         foreach (string path in manifests)
         {
+            using var data = JsonDocument.Parse(File.ReadAllText(path));
+            if (PluginPaths.UsesRetiredNamespace(data.RootElement.GetProperty("id").GetString()))
+            {
+                Check(!PluginManifestReader.TryLoad(path, out _, out _, out string reason, allowReservedIdPrefix: true) &&
+                    reason == I18n.T("RetiredPlugin"), "legacy source rejected before activation");
+                continue;
+            }
             Check(PluginManifestReader.TryLoad(path, out var manifest, out _, out string error, allowReservedIdPrefix: true),
                 "current host accepts pinned official manifest " + Path.GetFileName(Path.GetDirectoryName(path)) + ": " + error);
             string? originalMaximum = manifest.MaxHostVersion;
+            // 2.x 插件仅改上界会先触发倒置区间错误，无法验证宿主超过上限的实际分支。
+            string originalMinimum = manifest.MinHostVersion;
+            manifest.MinHostVersion = "1.0.0";
             manifest.MaxHostVersion = "1.99.0";
             Check(!PluginManifestReader.Validate(manifest, out var failure, out _, allowReservedIdPrefix: true) &&
                 failure == PluginScanFailure.HostVersionOutOfRange, "actual manifest gate rejects a 1.x upper bound: " + manifest.Id);
+            manifest.MinHostVersion = originalMinimum;
             manifest.MaxHostVersion = originalMaximum;
             Check(PluginManifestReader.Validate(manifest, out _, out _, allowReservedIdPrefix: true), "restored source manifest remains compatible: " + manifest.Id);
         }

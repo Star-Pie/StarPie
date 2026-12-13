@@ -74,9 +74,7 @@ internal static class ActionPanelManager
     }
     internal static ActionItem? Prepare(ActionItem action)
     {
-        if (action.Type is "Hotkey" or "Text" or "String" or "Plugin") return action.Clone();
-        if (!PluginHost.TryResolveClaimedType(action.Type, out var claim)) return null;
-        return PluginInputPanelService.BuildAction(new ConfiguredPluginAction
-        { ActionId = claim.FullId, Parameters = ActionParameterProjection.Project(action) });
+        return action.Type == PluginActionBinding.TypeName || NativeActionTypes.CanonicalType(action.Type) != null
+            ? action.Clone() : null;
     }
 }

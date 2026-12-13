@@ -136,7 +136,6 @@ public class SubSlotViewModel : INotifyPropertyChanged
 			{
 				return "WindowManager";
 			}
-			if (t == "ScreenOcr") return "Ocr";
 			if (t == "App") return "Launch";
 			if (t == "Url") return "WebUrl";
 			if (t == "OpenFolder") return "Folder";
@@ -218,7 +217,6 @@ public class SubSlotViewModel : INotifyPropertyChanged
 
 	public bool IsTileType => Type == "Tile";
 
-	public bool IsOcrType => Type == "Ocr" || Type == "ScreenOcr";
 
 	public bool IsShellToolType => Type == "ShellTool";
 
@@ -653,7 +651,6 @@ public class SubSlotViewModel : INotifyPropertyChanged
 				return "🔲 平铺窗口";
 			}
 			if (IsSystemType) return "⚙️ 系统控制";
-			if (IsOcrType) return "✂️ 截屏识字";
 			if (IsShellToolType) return "⚡ 右键工具";
 			return Type;
 		}
@@ -680,7 +677,6 @@ public class SubSlotViewModel : INotifyPropertyChanged
 				return WindowTiler.LayoutDisplayName(Parameter ?? "2L");
 			}
 			if (IsSystemType) return SlotViewModel.SystemPresetList.FirstOrDefault(p => p.Key == Parameter)?.DisplayName ?? Parameter;
-			if (IsOcrType) return "Windows 本地 / 离线原生 OCR";
 			if (IsShellToolType) return ShellToolTitle;
 			return Parameter ?? "";
 		}
@@ -713,7 +709,6 @@ public class SubSlotViewModel : INotifyPropertyChanged
 		OnPropertyChanged(nameof(IsCommandType));
 		OnPropertyChanged(nameof(IsSwitchWindowType));
 		OnPropertyChanged(nameof(IsTileType));
-		OnPropertyChanged(nameof(IsOcrType));
 		OnPropertyChanged(nameof(IsShellToolType));
 		OnPropertyChanged(nameof(IsWindowManagerType));
 		OnPropertyChanged(nameof(WindowManagerSubMode));

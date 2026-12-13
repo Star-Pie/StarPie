@@ -14,10 +14,6 @@ internal static partial class Program
             ExtensionData = new() { [HostActionFields.Parameter] = "Windows.CopyAsPath", ["future"] = "kept", ["ProcessLaunchMode"] = "normal" } };
         string before = JsonSerializer.Serialize(original); int calls = 0; ShellToolItem? selection = null; string? initial = null;
         var editor = new ActionPanelActionEditor(original, pickShellTool: (_, current) => { calls++; initial = current; return selection; });
-        var schema = new PluginActionRegistration { PluginId = "fixture.shell", Parameters = new ParameterField[]
-        { new() { Key = HostActionFields.Parameter, Type = ParameterFieldType.Text, Label = "Function ID" },
-          new() { Key = "ProcessLaunchMode", Type = ParameterFieldType.Text, Label = "Permission" } } };
-        typeof(ActionPanelActionEditor).GetMethod("BuildClaimedFields", Fields)!.Invoke(editor, [schema]);
         Layout(editor, 480, 540);
         var button = Descendants(editor.Content!).OfType<Button>().Single(item => item.Name == "PanelPickShellTool");
         var title = Descendants(editor.Content!).OfType<TextBlock>().Single(item => item.Name == "PanelShellToolTitle");
@@ -37,7 +33,6 @@ internal static partial class Program
             ConfigManager.CurrentConfig.Language = language; I18n.SetLanguage(language);
             ConfigManager.CurrentConfig.AppTheme = theme; AppThemeManager.ApplyTheme(new Grid(), theme);
             var preview = new ActionPanelActionEditor(original, pickShellTool: (_, _) => null);
-            typeof(ActionPanelActionEditor).GetMethod("BuildClaimedFields", Fields)!.Invoke(preview, [schema]);
             Layout(preview, 480, 540);
             var picker = Descendants(preview.Content!).OfType<Button>().Single(item => item.Name == "PanelPickShellTool");
             Check(picker.ActualWidth > 20 && picker.ActualWidth <= 440 && picker.Template != null,

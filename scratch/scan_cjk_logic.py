@@ -67,17 +67,17 @@ PATTERNS = [
 # ---------------------------------------------------------------------------
 ACCEPTED = {
     # 系统预设：老配置的 Action.Parameter 里存的就是这些中文名。
-    ("ActionExecutor.cs", "starpie控制台"): "系统预设的历史中文名（老配置数据）",
-    ("ActionExecutor.cs", "控制台"): "同上",
-    ("ActionExecutor.cs", "文件秒搜"): "同上",
-    ("ActionExecutor.cs", "快速秒搜"): "同上",
-    ("ActionExecutor.cs", "原生秒搜"): "同上",
-    ("ActionExecutor.cs", "锁定屏幕"): "同上",
-    ("ActionExecutor.cs", "锁屏"): "同上",
-    ("ActionExecutor.cs", "睡眠"): "同上",
-    ("ActionExecutor.cs", "休眠"): "同上",
-    ("ActionExecutor.cs", "重启"): "同上",
-    ("ActionExecutor.cs", "关机"): "同上",
+    ("SystemActions.cs", "starpie控制台"): "系统预设的历史中文名（老配置数据）",
+    ("SystemActions.cs", "控制台"): "同上",
+    ("SystemActions.cs", "文件秒搜"): "同上",
+    ("SystemActions.cs", "快速秒搜"): "同上",
+    ("SystemActions.cs", "原生秒搜"): "同上",
+    ("SystemActions.cs", "锁定屏幕"): "同上",
+    ("SystemActions.cs", "锁屏"): "同上",
+    ("SystemActions.cs", "睡眠"): "同上",
+    ("SystemActions.cs", "休眠"): "同上",
+    ("SystemActions.cs", "重启"): "同上",
+    ("SystemActions.cs", "关机"): "同上",
 
     # 程序挑选器：过滤第三方软件，匹配的是别人的软件名。
     ("ProgramPickerWindow.xaml.cs", "卸载"): "第三方软件名里的中文（过滤卸载程序）",

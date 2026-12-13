@@ -132,7 +132,7 @@ IPluginContext
 ├── Commands        CMD / PowerShell / WSL 命令
 ├── Shell           Explorer Shell 动词
 ├── Windows         窗口控制
-├── ScreenCapture   截屏和 OCR
+├── ScreenCapture   旧版 OCR 请求（已废弃，需独立 OCR 插件）
 ├── System          系统预设
 ├── Info            宿主环境信息
 ├── Notify          非侵入式通知
@@ -260,16 +260,16 @@ SDK 契约：1.4
 - 插件输出目录不得包含第二份 `StarPie.Plugin.Abstractions.dll`；
 - 当前插件系统不支持插件携带自己的主程序副本或引用 `StarPie.dll`。
 
-## 3.3 动作类型认领
+## 3.3 动作标识
 
-社区插件和新开发的官方功能统一使用：
+所有插件动作统一使用：
 
 ```text
 ActionItem.Type = "Plugin"
 PluginActionRef = PluginId + ContributionId
 ```
 
-`claimedTypes` 只用于官方插件接管已经发布过的历史动作类型，例如 `Launch`、`Command` 或 `System`。社区插件不得填写，也不应为新功能创建新的顶层动作类型。
+`PluginManifest.ClaimedTypes`、`PluginTypeClaim` 和 `PluginApi.TypeClaimsMetadataKey` 保留原有签名并标记废弃。旧程序集仍可引用它们，宿主忽略这些声明；新清单与程序集不应再生成相关元数据。
 
 ---
 
@@ -597,7 +597,7 @@ string? text = context.Host.GetClipboardText();
 | `Commands` | 在 CMD、PowerShell 或 WSL 中运行命令 | `Process` |
 | `Shell` | 对活动 Explorer 选中项执行 Shell 动词 | `Process` |
 | `Windows` | 平铺、置顶、透明度、跨屏、激活任务栏槽位 | `WindowControl` |
-| `ScreenCapture` | 框选截屏并进行 OCR | `ScreenCapture` |
+| `ScreenCapture` | 旧 `CaptureAndRecognize()` 转交独立 OCR 插件；原始图像使用 `Images.SelectRegionAsync` | `ScreenCapture` |
 | `System` | 最小化、任务视图、音量、锁屏、关机等预设 | `InputSimulation`，按实际行为补充 `Process` |
 | `Notify` | 托盘气泡等非侵入式通知 | `Ui`（按实际行为） |
 | `Log` | 插件独立日志 | 无 |
@@ -667,7 +667,7 @@ DLL / plugin.json
 调用 Validate / Preview / ExecuteAsync
 ```
 
-启动时会读取 `registry.json`、静态扫描已登记目录并恢复官方历史类型认领表；默认不会加载所有插件程序集。只有 `Preload` 或首次实际调用才会激活插件。
+启动时会读取 `registry.json`、静态扫描已登记目录；默认不会加载所有插件程序集。只有 `Preload` 或首次实际调用才会激活插件。
 
 ## 7.3 持久化内容的边界
 
@@ -675,7 +675,7 @@ DLL / plugin.json
 
 - 插件 ID、版本、安装目录；
 - 启用状态和来源；
-- 官方身份和历史类型认领快照；
+- 官方身份及安装来源；
 - 入口程序集哈希；
 - 能力确认和健康状态关联信息。
 
@@ -836,9 +836,9 @@ InputSimulation
 
 它不是进程级安全沙箱。进程内插件仍可以自行调用 BCL、`Process.Start` 或 P/Invoke；因此只安装可信来源的插件。
 
-## 10.3 认领历史类型的限制
+## 10.3 原生动作边界
 
-只有官方在线模块可以认领历史顶层动作类型。社区插件和新增功能都使用普通 `Plugin` 动作，不要声明新的顶层类型。
+插件不能替换或接管主程序动作。宿主能力服务仍按各自的能力要求检查调用。
 
 ---
 
@@ -911,7 +911,7 @@ context.Log.Error("错误");
 - 插件自定义 OCR 引擎替换契约；
 - 插件自定义音效提供者契约；
 - 自动从社区索引下载并安装插件；
-- 通过插件声明绕过官方历史类型认领限制；
+- 通过插件声明接管原生动作；
 - 通过 `StarPie.dll` 访问宿主内部实现。
 
 如果未来开放新的贡献点，应先更新 `StarPie.Plugin.Abstractions`、契约版本说明、快速入门和本参考文档，再让插件作者使用。
@@ -959,7 +959,7 @@ Workstation GC
 - 新入口：`Host.LaunchWithMode(path, mode, arguments)`、`Commands.RunWithMode(command, mode, terminal)`、`Shell.InvokeWithMode(verb, mode)`，均需要 `Process`。旧方法与旧签名保留。
 - 显式权限失败或取消授权时不回退；ShellTool 的显式模式仅支持 CMD、PowerShell、Windows Terminal、Git Bash、VS Code 的启动动词。其他动词返回失败，不执行默认权限操作。
 - Command 保留终端选择、命令包装与隐藏窗口选项；管理员授权界面本身不能由隐藏模式隐藏。打包应用激活不支持管理员模式。
-- 权限参数键与用户偏好归插件所有，宿主没有新增 HostActionFields 或裸配置字段。认领动作的额外参数也通过通用 PluginParameterForm 渲染。
+- 主程序的 Launch、Command、ShellTool 复用三态权限，保留已有 `launchMode` 扩展参数。插件仍可通过公开服务显式指定权限。
 - ParameterField 可用 FallbackParameterKey 与 FallbackValueMap 声明通用旧值回填：已保存的新值优先；没有新值才使用映射，再回落 DefaultValue。回填不写配置。Launch 插件用此规则兼容旧 RunAsStandardUser。
 - 新调用默认接口实现仅转发 Default；没有实现显式模式的旧适配器会拒绝显式请求，而不是假装成功。
 - 使用新入口的插件必须声明 apiVersion 1.8，旧宿主会在加载前拒绝。SDK 程序集身份保持不变。
@@ -967,9 +967,7 @@ Workstation GC
 
 无副作用回归：`dotnet run --project scratch/process-launch-tests/test_process_launch.csproj -c Release`。此测试只构造控件，不打开窗口，不启动目标进程，不弹 UAC。真实权限与终端隐藏行为需在 Windows 上手工验收。
 
-编辑已启用的认领动作时，宿主仅按需激活当前插件以取得声明，避免未预加载时看不到新选项；不会扫描并加载全部插件，也不会修改启用／预加载偏好。参数校验本身仍不触发加载。宿主回归在相邻官方仓库已有 Release 产物时，还会将三插件复制到隔离临时目录验证冷启动编辑路径，不执行动作。
-
-Launch、Command、ShellTool 1.1.0 的生产清单要求最低宿主 `1.8.0-beta.5` 与 SDK API 1.8。主程序版本已同步为 `1.8.0-beta.5`，满足这些兼容条件。宿主回归可通过 STARPIE_OFFICIAL_PLUGIN_REPO 指定官方仓库，在隔离目录中验证生产清单可被接受以及三态参数渲染；不会修改原始插件清单或真实安装。
+编辑原生动作不需要加载插件，参数回填不自动改写配置。
 
 ## 官方目录协议 v2
 

@@ -34,7 +34,9 @@ internal sealed class ActionPanelActionEditor : Window
         _item = original?.Clone() ?? new ActionItem { Name = "", Type = "Hotkey", Parameter = "" };
         _item.ExtensionData ??= new();
         _pickPath = pickPath ?? PickPath;
-        _validate = validate ?? (action => Task.Run(() => PluginHost.ValidateActionParameters(action)));
+        _validate = validate ?? (action => Task.Run(() => action.Type == PluginActionBinding.TypeName
+            ? PluginHost.ValidateActionParameters(action)
+            : new PluginActionValidation { PluginMessage = !NativeActionValidator.IsValid(action, privateInput: true) ? I18n.T("NativeActionInvalid") : null }));
         _enqueue = enqueue ?? ActionExecutor.ExecuteForTesting;
         _pickShellTool = pickShellTool ?? PickShellTool;
         Title = ActionPanelUi.T("EditAction"); Width = 760; Height = 580; MinWidth = 520; MinHeight = 380;
@@ -104,18 +106,18 @@ internal sealed class ActionPanelActionEditor : Window
                 }
             }));
         }
-        else if (PluginHost.TryGetClaimedEditorRegistration(_item.Type, out var registration))
-            BuildClaimedFields(registration);
+        else if (NativeActionTypes.CanonicalType(_item.Type) != null)
+            BuildNativeFields(NativeActionFields.Panel(_item.Type));
         else _status.Text = I18n.T("InputPanelActionUnavailable");
     }
-    private void BuildClaimedFields(PluginActionRegistration registration)
+    private void BuildNativeFields(IReadOnlyList<ParameterField> fields)
     {
-        if (_item.Type == "ShellTool") { BuildShellToolFields(registration); return; }
-        var path = registration.Parameters.FirstOrDefault(field => field.Key == HostActionFields.Parameter && field.Type == ParameterFieldType.File);
-        if (_item.Type != "Launch" || path == null) { _form.Build(registration.Parameters, registration.PluginId); return; }
+        if (_item.Type == "ShellTool") { BuildShellToolFields(fields); return; }
+        var path = fields.FirstOrDefault(field => field.Key == HostActionFields.Parameter && field.Type == ParameterFieldType.File);
+        if (_item.Type != "Launch" || path == null) { _form.Build(fields, null); return; }
 
         var launch = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        launch.Children.Add(new TextBlock { Text = PluginI18n.ResolveLabel(registration.PluginId, path.LabelKey, path.Label) + (path.Required ? " *" : "") });
+        launch.Children.Add(new TextBlock { Text = path.Label + (path.Required ? " *" : "") });
         string current = ActionParameterProjection.Project(_item).GetValueOrDefault(HostActionFields.Parameter, "");
         var box = new TextBox { Text = current, MinHeight = 32, Margin = new Thickness(0, 6, 0, 4), Name = "PanelLaunchPath" };
         box.TextChanged += (_, _) =>
@@ -146,19 +148,19 @@ internal sealed class ActionPanelActionEditor : Window
         AddPicker("FocusLaunchCaptureWindowBtnText", ActionPanelPathPicker.RunningWindow);
         AddPicker("FocusLaunchBrowseExeBtnText", ActionPanelPathPicker.File);
         launch.Children.Add(tools);
-        string? help = PluginI18n.Resolve(registration.PluginId, path.HelpTextKey) ?? path.HelpText;
+        string? help = path.HelpText;
         if (!string.IsNullOrWhiteSpace(help))
         {
             var hint = new TextBlock { Text = help, TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) };
             hint.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush"); launch.Children.Add(hint);
         }
         _fields.Children.Insert(0, launch);
-        _form.Build(registration.Parameters.Where(field => !ReferenceEquals(field, path)).ToArray(), registration.PluginId);
+        _form.Build(fields.Where(field => !ReferenceEquals(field, path)).ToArray(), null);
     }
-    private void BuildShellToolFields(PluginActionRegistration registration)
+    private void BuildShellToolFields(IReadOnlyList<ParameterField> fields)
     {
-        var field = registration.Parameters.FirstOrDefault(parameter => parameter.Key == HostActionFields.Parameter);
-        if (field == null) { _form.Build(registration.Parameters, registration.PluginId); return; }
+        var field = fields.FirstOrDefault(parameter => parameter.Key == HostActionFields.Parameter);
+        if (field == null) { _form.Build(fields, null); return; }
         var summary = new Grid { Margin = new Thickness(0, 0, 0, 12) };
         summary.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         summary.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -193,7 +195,7 @@ internal sealed class ActionPanelActionEditor : Window
         pick.Name = "PanelPickShellTool"; pick.ToolTip = I18n.T("FocusPickShellToolBtnToolTip");
         pick.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(pick, 1); summary.Children.Add(pick);
         Refresh(); _fields.Children.Insert(0, summary);
-        _form.Build(registration.Parameters.Where(parameter => !ReferenceEquals(parameter, field)).ToArray(), registration.PluginId);
+        _form.Build(fields.Where(parameter => !ReferenceEquals(parameter, field)).ToArray(), null);
     }
     private static ShellToolItem? PickShellTool(Window owner, string parameter)
     {

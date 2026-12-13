@@ -183,6 +183,7 @@ internal sealed class ActionPanelEditor : Window
                 }
                 imported.Add(scheme);
             }
+            LegacyActionMigration.Upgrade(new AppConfig { ActionPanels = imported });
             var proposed = _schemes.Concat(imported).ToList();
             if (!ActionPanelScheme.Validate(proposed)) throw new InvalidDataException();
             _schemes.AddRange(imported); Reload(_schemes.Last().Id); _status.Text = ActionPanelUi.T("ImportReady");

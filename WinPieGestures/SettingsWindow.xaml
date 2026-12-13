@@ -677,9 +677,9 @@
           </Border>
 
           <!-- 底部版本与版权信息 (折叠态自动居中展示) -->
-          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.0.1&#x0a;© 2026 StarPie">
+          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.1.0-beta.1&#x0a;© 2026 StarPie">
             <Border Name="SidebarVersionBadge" Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,3" HorizontalAlignment="Left" Margin="0,0,0,4">
-              <TextBlock Name="SidebarVersionText" Text="v2.0.1" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+              <TextBlock Name="SidebarVersionText" Text="v2.1.0-beta.1" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
             </Border>
             <TextBlock Name="SidebarCopyrightText" Text="© 2026 StarPie" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
           </StackPanel>
@@ -3670,9 +3670,6 @@
 <!-- 模块 2：触发动作类型选择与参数配置 -->
                     <Border Name="FocusActionTypeAndParamsBorder" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
                       <StackPanel>
-                        <Border Name="FocusActionUnavailableBanner" Background="#1ADF2626" BorderBrush="#DC2626" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,7" Margin="0,0,0,10" Visibility="Collapsed">
-                          <TextBlock Name="FocusActionUnavailableText" FontSize="11.5" Foreground="#DC2626" TextWrapping="Wrap" />
-                        </Border>
                         <StackPanel Margin="0,0,0,10">
 
                           <TextBlock x:Name="FocusActionTypeLabel" Text="触发动作类型:" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,10,0" />
@@ -3951,25 +3948,6 @@
                         <!-- 7. 系统动作面板 -->
                         <StackPanel Name="FocusSystemPanel" Visibility="Collapsed">
                           <ComboBox Name="FocusSystemPresetComboBox" Style="{StaticResource FlatComboBoxStyle}" Height="30" SelectedValuePath="Key" DisplayMemberPath="DisplayName" SelectionChanged="FocusSystemPresetComboBox_SelectionChanged" />
-                        </StackPanel>
-
-                        <!-- 8. 屏幕截屏文字识别 (OCR) 面板 -->
-                        <StackPanel Name="FocusOcrPanel" Visibility="Collapsed">
-                          <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="*" />
-                              <ColumnDefinition Width="Auto" />
-                              <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,6" VerticalAlignment="Center">
-                              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="✂️" FontSize="14" FontFamily="Segoe UI Emoji, Segoe UI Symbol, Segoe UI" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <TextBlock Name="FocusOcrStatusText" Text="默认调用 Windows 本地原生 OCR 离线引擎 (0延迟 · 隐私安全)" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                              </StackPanel>
-                            </Border>
-                            <Button x:Name="FocusOcrTestScreenshotBtn" Grid.Column="1" Content="✂️ 立即测试截屏" Style="{StaticResource ModernButtonStyle}" Height="32" Padding="10,0" Margin="6,0,0,0" Click="FocusTestOcr_Click" ToolTip="立即启动全屏框选测试 OCR 识别效果" />
-                            <Button x:Name="FocusOcrConfigBtn" Grid.Column="2" Content="⚙️ 接口配置" Style="{StaticResource ModernButtonStyle}" Height="32" Padding="8,0" Margin="6,0,0,0" Click="FocusOpenOcrSettings_Click" ToolTip="配置 OCR 引擎（本地引擎 / AI 视觉大模型 / 自定义 HTTP）" />
-                          </Grid>
                         </StackPanel>
 
                         <!-- 9. 系统与右键工具面板 (ShellTool) -->
@@ -4746,17 +4724,6 @@
               <TextBlock Name="OfficialPluginsStatusText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
               <TextBlock Name="PluginReleaseStatsStatusText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
               <TextBlock Name="PluginsOfflineGuideText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,10" TextWrapping="Wrap" />
-              <Border Name="OfficialPluginsOnboardingBanner" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                      BorderThickness="1" CornerRadius="9" Padding="12,9" Margin="0,0,0,12" Visibility="Collapsed">
-                <DockPanel>
-                  <Button Name="OnboardingBannerInstallButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButtonStyle}" MinHeight="30"
-                          VerticalAlignment="Center" Margin="10,0,0,0" Padding="10,4" FontSize="11.5" Click="OnboardingBannerInstallButton_Click" />
-                  <StackPanel>
-                    <TextBlock Name="OnboardingBannerTitleText" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
-                    <TextBlock Name="OnboardingBannerSubheaderText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
-                  </StackPanel>
-                </DockPanel>
-              </Border>
               <ItemsControl Name="OfficialPluginItemsControl" ItemsPanel="{StaticResource PluginLibraryCards}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -5086,32 +5053,6 @@
                 </Grid>
               </Border>
 
-              <!-- Card: OCR 截屏识字与智能接口设置 -->
-              <Border Name="Tab3_OcrCardBorder" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="20" Margin="0,0,0,14">
-                <UIElement.Effect>
-                  <DynamicResource ResourceKey="CardShadowEffect" />
-                </UIElement.Effect>
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="📝" FontSize="14" FontFamily="Segoe UI Emoji, Segoe UI Symbol, Segoe UI" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                      <TextBlock Name="OcrCardTitleText" Text="OCR 截屏文字识别与智能接口配置" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                      <Border Background="#258B5CF6" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Name="Tab4OcrProviderBadge" Text="Windows 本地离线引擎" FontSize="10.5" FontWeight="SemiBold" Foreground="#A855F7" />
-                      </Border>
-                    </StackPanel>
-                    <TextBlock Name="OcrCardDescText" Text="管理原生离线识别引擎、多模态 AI 视觉模型 (OpenAI / 硅基流动 / Ollama) 与私有化 HTTP 接口端点与凭证。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Name="Tab4TestOcrBtn" Content="✂️ 截屏测试" Style="{StaticResource ModernButtonStyle}" Height="34" Padding="12,0" Margin="0,0,8,0" Click="FocusTestOcr_Click" ToolTip="立即启动全屏框选测试当前 OCR 识别配置" />
-                    <Button Name="Tab4ConfigOcrBtn" Content="⚙️ 配置接口与模型..." Style="{StaticResource ModernButtonStyle}" Height="34" Padding="14,0" Click="FocusOpenOcrSettings_Click" ToolTip="打开 OCR 识别引擎与 API 参数设置弹窗" />
-                  </StackPanel>
-                </Grid>
-              </Border>
               <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="20" Margin="0,0,0,14">
                 <UIElement.Effect>
                   <DynamicResource ResourceKey="CardShadowEffect" />
@@ -5313,7 +5254,7 @@
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="StarPie" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                       <Border Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Name="AboutVersionBadgeText" Text="v2.0.1" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
+                        <TextBlock Name="AboutVersionBadgeText" Text="v2.1.0-beta.1" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                       </Border>
                     </StackPanel>
                     <TextBlock Name="Tab4_AppSloganText" Text="高质感、极速现代 Windows 鼠标轮盘笔势工具" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
@@ -5343,7 +5284,7 @@
                           <TextBlock Name="UpdateStatusBadgeText" Text="已是最新版本" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                         </Border>
                       </StackPanel>
-                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.0.1 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.1.0-beta.1 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                       <Button Name="CheckUpdateNowBtn" Content="🔄 立即检查更新" Style="{StaticResource ModernButtonStyle}" Height="34" Padding="14,0" Margin="0,0,8,0" VerticalAlignment="Center" Click="CheckUpdateNowBtn_Click" />

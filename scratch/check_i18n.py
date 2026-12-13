@@ -8,7 +8,7 @@ StarPie 国际化词条完整性静态护栏。
 5. 跨语言占位符集合一致性（少一个 {0} 或编号不一律报错）；
 6. 检查非字面量 TF 实参调用；
 7. SettingsWindow.xaml 具名控件泄漏复查；
-8. 官方插件首次引导（Onboarding）词条专项目录完整性及 4 语系覆盖与占位符一致性。
+8. 原生动作（Onboarding）词条专项目录完整性及 4 语系覆盖与占位符一致性。
 """
 
 import os
@@ -191,90 +191,45 @@ print(f"\n插件页仍漏接的具名控件: {len(leaks)}")
 for n, t in leaks:
     print(f"  {n}: {t}")
 
-# 6) 官方插件首次引导功能词条专项检查
-ONBOARDING_REQUIRED_KEYS = [
-    "OfficialPluginsOnboardingTitle",
-    "OfficialPluginsOnboardingIntro",
-    "OfficialPluginsOnboardingSecurityHeader",
-    "OfficialPluginsOnboardingSecuritySource",
-    "OfficialPluginsOnboardingSecurityPerms",
-    "OfficialPluginsOnboardingSecurityDesc",
-    "OfficialPluginsOnboardingInstallBtn",
-    "OfficialPluginsOnboardingLaterBtn",
-    "OfficialPluginsOnboardingRetryBtn",
-    "OfficialPluginsOnboardingDoneBtn",
-    "OfficialPluginsOnboardingHint",
-    "OfficialPluginsOnboardingStatusReady",
-    "OfficialPluginsOnboardingStatusFetchingCatalog",
-    "OfficialPluginsOnboardingStatusInstallingItem",
-    "OfficialPluginsOnboardingStatusEnablingItem",
-    "OfficialPluginsOnboardingStatusCancelling",
-    "OfficialPluginsOnboardingStatusCancelled",
-    "OfficialPluginsOnboardingStatusItemEnableSuccess",
-    "OfficialPluginsOnboardingStatusItemEnableFailed",
-    "OfficialPluginsOnboardingStatusItemInstallSuccess",
-    "OfficialPluginsOnboardingStatusItemDetail",
-    "OfficialPluginsOnboardingUnknownReason",
-    "OfficialPluginsOnboardingUnknownError",
-    "OfficialPluginsOnboardingCatalogItemNotFound",
-    "OfficialPluginsOnboardingAlreadyRunning",
-    "OfficialPluginsOnboardingCatalogEmpty",
-    "OfficialPluginsOnboardingAllSucceeded",
-    "OfficialPluginsOnboardingPartialFailed",
-    "OfficialPluginsOnboardingSummaryWithDisabled",
-    "OfficialPluginsOnboardingEnableFailedGuidance",
-    "OfficialPluginsOnboardingEnableFailedGuidanceWithReason",
-    "OfficialPluginsOnboardingInstallFailedGuidance",
-    "OfficialPluginsOnboardingOriginallyDisabledNotice",
-    "OfficialPluginsOnboardingPermissionRejectedCatalog",
-    "OfficialPluginsOnboardingPermissionRejectedPackage",
-    "OfficialPluginsOnboardingExtraCapPackagePrompt",
-    "OfficialPluginsOnboardingExtraCapPromptTitle",
-    "OfficialPluginsOnboardingExtraCapPrompt",
-    "OfficialPluginsStateToInstall",
-    "OfficialPluginsStateInstalled",
-    "OfficialPluginsStateInstalledDisabled",
-    "PluginsOnboardingBannerTitle",
-    "PluginsOnboardingBannerText",
-    "PluginsOnboardingBannerButton",
-    "PluginsOnboardingOpenDialogFailed",
-    "OfficialPluginNameFolder",
-    "OfficialPluginDescFolder",
-    "OfficialPluginNameWebUrl",
-    "OfficialPluginDescWebUrl",
-    "OfficialPluginNameLaunch",
-    "OfficialPluginDescLaunch",
-    "OfficialPluginNameSystem",
-    "OfficialPluginDescSystem",
-    "OfficialPluginNameShellTool",
-    "OfficialPluginDescShellTool",
+# 6) 原生动作、权限与插件市场入口使用相同的四语和占位符要求。
+NATIVE_REQUIRED_KEYS = [
+    "NativeLaunchMode", "NativeLaunchDefault", "NativeLaunchAdmin", "NativeLaunchStandard",
+    "NativeActionInvalid", "NativeActionFailed", "NativeActionNotStarted", "RetiredPlugin", "PluginDownloadChannelHint",
+    "EditLaunchPath", "FocusLaunchArgsLabel", "EditFolderPath", "EditUrl", "EditBrowser", "EditBrowserPath",
+    "BrowserChoiceDefault", "BrowserChoiceCustom", "EditCommand", "EditTerminal", "FocusTileOpacityLabel",
+    "FocusSwitchWindowIndexLabel", "TileCycleLabel", "TileCycleBackLabel", "ActionTypeTileRestoreShort",
+    "TerminalCmd", "TerminalPowerShell", "TerminalWsl", "TerminalCmdHidden", "TerminalPowerShellHidden", "TerminalWslHidden",
+    "ActionTypeHotkeyShort", "ActionTypeLaunchShort", "ActionTypeWebUrlShort", "ActionTypeFolderShort",
+    "ActionTypeShellToolShort", "ActionTypeSystemShort", "ActionTypeCommandShort", "OcrPluginUnavailable",
+    "ActionTypeWindowManagerShort", "ActionTypeSwitchWindowShort", "ActionTypeTileShort", "ActionTypeMoveMonitorShort",
+    "ActionTypeTopmostShort", "ActionTypeOpacityShort", "ActionTypePluginShort", "ActionPanelTitle", "PortalAction",
 ]
 
-print(f"\n6) 官方插件首次引导词条专项检查 ({len(ONBOARDING_REQUIRED_KEYS)} 个键)...")
-onboarding_errors = []
-for req_key in ONBOARDING_REQUIRED_KEYS:
+print(f"\n6) 原生动作词条专项检查 ({len(NATIVE_REQUIRED_KEYS)} 个键)...")
+native_errors = []
+for req_key in NATIVE_REQUIRED_KEYS:
     if req_key not in defs:
-        onboarding_errors.append(f"缺失键定义: {req_key}")
+        native_errors.append(f"缺失键定义: {req_key}")
         continue
     key_langs = defs[req_key]
     for lang in LANGS:
         if lang not in key_langs or not key_langs[lang] or key_langs[lang] in ('""', "''"):
-            onboarding_errors.append(f"键 {req_key} 缺少语言 {lang} 的翻译或为空")
+            native_errors.append(f"键 {req_key} 缺少语言 {lang} 的翻译或为空")
     ph_sets = {l: tuple(sorted(set(re.findall(r"\{(\d+)\}", key_langs.get(l, ""))))) for l in LANGS if l in key_langs}
     if len(set(ph_sets.values())) > 1:
-        onboarding_errors.append(f"键 {req_key} 占位符跨语言不一致: {ph_sets}")
+        native_errors.append(f"键 {req_key} 占位符跨语言不一致: {ph_sets}")
 
-if onboarding_errors:
-    print(f"  ❌ 引导功能专项检查失败 ({len(onboarding_errors)} 个错误):")
-    for err in onboarding_errors:
+if native_errors:
+    print(f"  ❌ 原生动作专项检查失败 ({len(native_errors)} 个错误):")
+    for err in native_errors:
         print(f"    - {err}")
 else:
-    print(f"  ✅ 引导功能专项检查全部通过！所有 {len(ONBOARDING_REQUIRED_KEYS)} 个词条完整定义且 4 语系占位符一致。")
+    print(f"  ✅ 原生动作专项检查全部通过！所有 {len(NATIVE_REQUIRED_KEYS)} 个词条完整定义且 4 语系占位符一致。")
 
 # 7) 退出判定
-critical_errors = len(undef) + len(ph_mismatch) + len(missing) + len(onboarding_errors)
+critical_errors = len(undef) + len(ph_mismatch) + len(missing) + len(native_errors)
 if critical_errors > 0:
     print(f"\n[FAIL] 存在 {critical_errors} 项全局 i18n 严重缺陷。")
     sys.exit(1)
 else:
-    print("\n[PASS] 全局 i18n 检查与官方插件引导专项检查全部通过。")
+    print("\n[PASS] 全局 i18n 检查与原生动作专项检查全部通过。")

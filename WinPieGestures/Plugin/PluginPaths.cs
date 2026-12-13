@@ -75,6 +75,16 @@ internal static class PluginPaths
     /// <summary>宿主运维数据：启用状态 / 版本 / 哈希 / 能力确认。</summary>
     public static string RegistryFile => Path.Combine(Root, "registry.json");
 
+    internal static string RegistryForMigration(bool portableRequested)
+    {
+        if (_rootsPinned || _rootOverride != null) return RegistryFile;
+        bool portable = !ApplicationDataPaths.IsPortable && (portableRequested || PortableFlagPresent);
+        string root = portable ? PortableRoot : DefaultRoot;
+        if (!ApplicationDataPaths.IsPortable && !Directory.Exists(root))
+            root = Path.Combine(portable ? AppContext.BaseDirectory : ApplicationDataPaths.Root, LegacyHostDirectoryName);
+        return Path.Combine(root, "registry.json");
+    }
+
     /// <summary>宿主运维数据：失败计数 / 安全模式标记。</summary>
     public static string HealthFile => Path.Combine(Root, "health.json");
 
@@ -242,6 +252,12 @@ internal static class PluginPaths
 
     public static bool IsValidPluginId(string? pluginId) =>
         !string.IsNullOrWhiteSpace(pluginId) && IdPattern.IsMatch(pluginId);
+
+    internal const string RetiredBuiltinPrefix = "starpie.builtin.";
+
+    // 已退役的命名空间连官方包也不能使用。此判断只用于插件准入，不能据此迁移配置或删除文件。
+    internal static bool UsesRetiredNamespace(string? id) =>
+        id != null && id.Trim().StartsWith(RetiredBuiltinPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>ID 是否占用了保留前缀（官方 / 系统命名空间）。</summary>
     public static bool IsReservedPluginId(string? pluginId)

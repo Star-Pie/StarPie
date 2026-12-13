@@ -96,19 +96,6 @@ public partial class ShellActionPickerWindow : Window
 		},
 		new ShellToolItem
 		{
-			Id = "builtin_ocr",
-			Title = "StarPie 屏幕 OCR 快速识字",
-			Provider = "Windows 10/11 WinRT 原生引擎",
-			Category = "System",
-			Icon = "🔍",
-			Verb = "StarPie.Builtin.ScreenOCR",
-			TargetType = "全屏幕任意区域",
-			Requirement = "全局可用 (无需选文件)",
-			Description = "快速唤起本地离线 OCR 识别引擎，鼠标拉框截取屏幕任意文字直接存入剪贴板",
-			DefaultIconKey = "Screenshot"
-		},
-		new ShellToolItem
-		{
 			Id = "run_as_admin",
 			Title = "以管理员身份运行 (Run as Admin)",
 			Provider = "Windows 原生增强",
@@ -570,16 +557,16 @@ public partial class ShellActionPickerWindow : Window
 
 	private static void DetectToolAvailability()
 	{
-		bool has7z = ActionExecutor.Find7ZipExecutable() != null;
-		bool hasBandizip = ActionExecutor.FindBandizipExecutable() != null;
-		bool hasWinRar = ActionExecutor.FindWinRarExecutable() != null;
-		bool hasVsCode = ActionExecutor.FindExecutableInPath("code") != null ||
-		                 ActionExecutor.FindExecutableInPath("code.cmd") != null;
-		bool hasGit = ActionExecutor.FindExecutableInPath("git-bash.exe") != null ||
+		bool has7z = ShellActions.Find7ZipExecutable() != null;
+		bool hasBandizip = ShellActions.FindBandizipExecutable() != null;
+		bool hasWinRar = ShellActions.FindWinRarExecutable() != null;
+		bool hasVsCode = ShellActions.FindExecutableInPath("code") != null ||
+		                 ShellActions.FindExecutableInPath("code.cmd") != null;
+		bool hasGit = ShellActions.FindExecutableInPath("git-bash.exe") != null ||
 		              File.Exists(@"C:\Program Files\Git\git-bash.exe") ||
 		              File.Exists(@"C:\Program Files (x86)\Git\git-bash.exe") ||
 		              File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Git\git-bash.exe"));
-		bool hasWt = ActionExecutor.FindExecutableInPath("wt.exe") != null ||
+		bool hasWt = ShellActions.FindExecutableInPath("wt.exe") != null ||
 		             File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\wt.exe"));
 
 		foreach (var tool in PredefinedShellTools)
@@ -701,7 +688,7 @@ public partial class ShellActionPickerWindow : Window
 		{
 			TextBlock emptyLabel = new TextBlock
 			{
-				Text = "未找到匹配的右键或系统扩展功能，试试搜索 压缩、7-Zip、路径、OCR 或 终端",
+				Text = "未找到匹配的右键或系统扩展功能，试试搜索 压缩、7-Zip、路径或终端",
 				Foreground = (Brush)FindResource("TextSecondaryBrush"),
 				FontSize = 12,
 				HorizontalAlignment = HorizontalAlignment.Center,

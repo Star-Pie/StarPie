@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace WinPieGestures.Plugins;
@@ -50,17 +51,6 @@ internal sealed class PluginRegistryEntry
     /// <summary>是否由官方在线模块 catalog 安装。</summary>
     public bool Official { get; set; }
 
-    /// <summary>
-    /// 本插件认领的顶层动作类型，形如 <c>"Command=command"</c>（见 <see cref="PluginTypeClaim.ToWire"/>）。
-    /// <para>
-    /// <b>为什么不现读程序集元数据</b>：这张表要在<b>启动最早期、且一个插件都没加载时</b>就可用 ——
-    /// 宿主靠它决定「配置里引用到的类型该预加载谁」，这是轮盘首次触发不产生几百毫秒停顿的前提。
-    /// 落在登记表里，读取就是一次 JSON 反序列化，与程序集完全解耦：
-    /// 宿主区的 DLL 被误删、正在被替换、或读取失败，都不影响「谁认领了什么」这个事实。
-    /// </para>
-    /// </summary>
-    public List<string> ClaimedTypes { get; set; } = new();
-
     public string? InstalledAt { get; set; }
 
     public PluginRegistryEntry Clone() => new()
@@ -83,7 +73,6 @@ internal sealed class PluginRegistryEntry
         AckedHostVersion = AckedHostVersion,
         Source = Source,
         Official = Official,
-        ClaimedTypes = new List<string>(ClaimedTypes),
         InstalledAt = InstalledAt,
     };
 }
@@ -182,6 +171,53 @@ internal static class PluginRegistryStore
             var list = new List<PluginRegistryEntry>(Registry.Entries.Count);
             foreach (PluginRegistryEntry e in Registry.Entries) list.Add(e.Clone());
             return list;
+        }
+    }
+
+    internal static bool HasRetiredEntries()
+    {
+        lock (Gate) return Registry.Entries.Any(e => LegacyActionMigration.IsRetired(e.Id));
+    }
+
+    // 文件校验在锁外完成。若期间安装或启停导致登记发生变化，本轮放弃，下次启动重新核对。
+    internal static void CommitRetirement(string original, Func<HashSet<string>> removeVerifiedFiles)
+    {
+        lock (Gate)
+        {
+            if (ReadCheckedFile(PluginPaths.RegistryFile) != original) return;
+            var options = new JsonNodeOptions { PropertyNameCaseInsensitive = true };
+            var registry = JsonNode.Parse(original, options)!.AsObject();
+            var entries = registry["entries"]!.AsArray();
+            string? text = ReadCheckedFile(PluginPaths.HealthFile);
+            var health = text == null ? null : JsonNode.Parse(text, options)!.AsObject();
+            var plugins = health?["plugins"]?.AsObject();
+            var startup = health?["lastStartupPluginSet"]?.AsArray();
+            // 插件系统关闭时不会运行 CheckSafeMode，同样尊重尚未到期的安全模式。
+            if (DateTimeOffset.TryParse((string?)health?["safeModeUntil"], out var until) && until > DateTimeOffset.Now) return;
+            var removed = removeVerifiedFiles();
+            if (removed.Count == 0) return;
+
+            // 保留其他插件的未知字段。最后才注销，写入失败仍能从登记和存档恢复。
+            if (health != null)
+            {
+                bool changed = false;
+                foreach (string id in removed) changed |= plugins?.Remove(id) == true;
+                if (startup != null)
+                    for (int i = startup.Count - 1; i >= 0; i--)
+                        if (removed.Contains((string?)startup[i] ?? "")) { startup.RemoveAt(i); changed = true; }
+                if (changed) WriteCheckedFile(PluginPaths.HealthFile, health.ToJsonString(WriteOptions));
+            }
+            if (_healthCache != null)
+            {
+                foreach (string id in _healthCache.Plugins.Keys.Where(removed.Contains).ToArray()) _healthCache.Plugins.Remove(id);
+                _healthCache.LastStartupPluginSet.RemoveAll(removed.Contains);
+            }
+            for (int i = entries.Count - 1; i >= 0; i--)
+                if (removed.Contains((string?)entries[i]?["id"] ?? "")) entries.RemoveAt(i);
+            registry["updatedAt"] = DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz");
+            WriteCheckedFile(PluginPaths.RegistryFile, registry.ToJsonString(WriteOptions));
+            _registryCache?.Entries.RemoveAll(e => removed.Contains(e.Id));
+            AppLogger.LogInfo($"[plugin] 已清理旧官方模块：{string.Join(", ", removed)}");
         }
     }
 
@@ -305,6 +341,35 @@ internal static class PluginRegistryStore
         WriteAtomic(PluginPaths.HealthFile, JsonSerializer.Serialize(Health, WriteOptions));
 
     // ------------------------------------------------------------------ shared
+
+    internal static string? ReadCheckedFile(string path)
+    {
+        try
+        {
+            if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException(path);
+            return File.ReadAllText(path);
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    // 普通运维写入允许失败后仅记录日志；迁移必须确认存档落盘，不能在失败时继续删除。
+    internal static void WriteCheckedFile(string path, string text)
+    {
+        PluginPaths.CheckWritableHostFile(path);
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (file)
+            {
+                file.Write(System.Text.Encoding.UTF8.GetBytes(text));
+                file.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
+        }
+        catch { File.Delete(temp); throw; }
+    }
 
     private static T? Load<T>(string path) where T : class
     {
