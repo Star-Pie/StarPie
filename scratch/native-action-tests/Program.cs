@@ -38,15 +38,37 @@ foreach (var (type, value) in parameters)
     var config = new AppConfig { CancelAction = old };
     LegacyActionMigration.Upgrade(config, Path.Combine(root, "absent.json"));
     Check(old.Type == type && old.PluginActionRef == null && old.Parameter == value && old.ExtensionData!["future"] == "retained", type + " migration");
-    Check(NativeAction.TryPrepare(old, out var prepared) && prepared.Type == type && prepared.Parameter == value, type + " preparation");
+    Check(NativeActionValidator.IsValid(old) && NativeActionTypes.CanonicalType(old.Type) == type && NativeActionParameters.Value(old, type, false) == value, type + " preparation");
     Check(cold.Count(item => item.Tag == type) == 1 && ActionTypeCatalog.BuildActionTypeOptions().Count(item => item.Tag == type) == 1, type + " visible without plugins");
     Check(ActionPanelManager.Prepare(old) is { } clone && clone.Type == type && clone != old, type + " panel snapshot");
     old.PluginActionRef = new() { PluginId = "example.other", ContributionId = "stale" };
     Check(!PluginActionRequest.TryCreate(old, out _) && old.IsMenuActionAvailable, type + " must not use stale reference");
 }
+// Input has never belonged to the twelve retired modules, even with colliding extension keys.
+foreach (var type in new[] { "Hotkey", "Text", "String" })
+{
+    var input = new ActionItem { Type = type, Parameter = " Q ", ExtensionData = new() { ["Parameter"] = "stale", ["hotkey"] = "K" } };
+    string original = JsonSerializer.Serialize(input);
+    LegacyActionMigration.Upgrade(new AppConfig { CancelAction = input }, registry);
+    Check(JsonSerializer.Serialize(input) == original, type + " unaffected by module migration");
+    Check(NativeActionTypes.CanonicalType(type) == (type == "String" ? "Text" : type), type + " native identity");
+    Check(!PluginActionRequest.TryCreate(input, out _), type + " is never a plugin request");
+}
+parameters["Hotkey"] = "Ctrl+Q";
+parameters["Text"] = " \t\n";
+Check(parameters.Count == 14, "all native action families covered");
+// Prevent real input even if the input cases are accidentally routed around the dispatcher.
+InputActions.KeyboardInputSenderOverride = _ => throw new InvalidOperationException("input bypassed dispatcher");
+InputActions.LegacyKeyboardInputOverride = (_, _, _, _) => throw new InvalidOperationException("legacy bypass");
+InputActions.KeyboardKeyStateOverride = _ => 0;
+InputActions.KeyboardMapVirtualKeyOverride = (key, _) => key;
 // Intercept after routing/validation and before the first real host side effect.
-var calls = new List<(NativeAction Action, string? Monitor, bool Private)>();
-ActionExecutor.NativeExecutionOverride = (action, monitor, privacy) => { calls.Add((action, monitor, privacy)); return true; };
+var calls = new List<(string Type, string Parameter, ProcessLaunchMode Mode, string? Monitor, bool Private)>();
+NativeActionDispatcher.ExecutionOverride = (type, parameter, mode, monitor, privacy) =>
+{
+    calls.Add((type, parameter, mode, monitor, privacy));
+    return true;
+};
 try
 {
     foreach (var (type, parameter) in parameters)
@@ -57,14 +79,28 @@ try
         var queued = new ActionEnvelope(ActionPanelManager.Prepare(item)!, context, type == "Launch" ? "monitor" : null);
         item.Parameter = "edited";
         Check(ActionExecutor.ProcessActionEnvelope(queued) && calls.Count == prior + 1 && calls[^1].Private &&
-            calls[^1].Action.Type == type && calls[^1].Action.Parameter == parameter, type + " panel consumer");
+            calls[^1].Type == type && calls[^1].Parameter == parameter, type + " panel consumer");
         Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(queued.Action)) && calls.Count == prior + 2 &&
-            !calls[^1].Private && calls[^1].Action.Type == type, type + " wheel consumer");
+            !calls[^1].Private && calls[^1].Type == type, type + " wheel consumer");
     }
     var invalid = new ActionItem { Type = "Command", Parameter = "sentinel", ExtensionData = new() { ["launchMode"] = "1" } };
     int before = calls.Count;
     var guard = new ActionExecutionContext(0, 0, "fixture", () => true, null, new ActionContext(), default);
     Check(!ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(invalid, guard)) && calls.Count == before, "bad permissions never reach native execution");
+    var hotkey = new ActionItem { Type = "Hotkey", Parameter = "Q", ExtensionData = new() { ["hotkey"] = "W", ["Parameter"] = "Z" } };
+    Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(hotkey)) && calls[^1].Parameter == "W", "legacy hotkey key wins");
+    Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(hotkey, guard)) && calls[^1].Parameter == "Q" && calls[^1].Private,
+        "private panel ignores stale shortcut and generic extension values");
+    var text = new ActionItem { Type = "String", Parameter = "  ", ExtensionData = new() { ["Parameter"] = "shadow" } };
+    Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(text, guard)) && calls[^1].Type == "Text" && calls[^1].Parameter == "  ",
+        "String alias and whitespace retained verbatim");
+    before = calls.Count;
+    foreach (var empty in new[] { new ActionItem(), new ActionItem { Type = "Hotkey", Parameter = "  " }, new ActionItem { Type = "Text" } })
+        Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(empty, guard)) && calls.Count == before, "empty input no-op");
+    Check(NativeActionDispatcher.Dispatch(new() { Type = "Plugin" }, null, false) == NativeActionResult.InvalidParameters && calls.Count == before,
+        "plugin type cannot enter native execution");
+    Check(!ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(new ActionItem { Type = "Future" }, guard)) && calls.Count == before,
+        "unknown action rejected");
     foreach (var type in new[] { "Launch", "Command", "ShellTool" })
     {
         var fields = NativeActionFields.Extra(type).Single();
@@ -72,10 +108,36 @@ try
         foreach (var mode in Enum.GetValues<ProcessLaunchMode>())
         {
             var item = new ActionItem { Type = type, Parameter = "Windows.Terminal", RunAsStandardUser = true,
-                ExtensionData = new() { [NativeAction.ModeKey] = mode.ToString() } };
-            Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(item, guard)) && calls[^1].Action.Mode == mode,
+                ExtensionData = new() { [NativeActionParameters.ModeKey] = mode.ToString() } };
+            Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(item, guard)) && calls[^1].Mode == mode,
                 type + " explicit permission " + mode);
         }
+    }
+}
+finally { ActionExecutor.ResetTestSeams(); }
+// Use fake senders to exercise the real switch as well as the dispatch boundary.
+var packets = new List<(ushort Key, ushort Scan, uint Flags, nint ExtraInfo)>();
+InputActions.KeyboardInputSenderOverride = batch => { packets.AddRange(batch); return (uint)batch.Length; };
+InputActions.LegacyKeyboardInputOverride = (_, _, _, _) => throw new InvalidOperationException("legacy sender");
+InputActions.KeyboardKeyStateOverride = _ => 0;
+InputActions.KeyboardMapVirtualKeyOverride = (key, _) => key;
+try
+{
+    var panelTarget = new ActionExecutionContext(0, 0, "fixture", () => true, null, new ActionContext(), default);
+    var shortcut = new ActionItem { Type = "Hotkey", Parameter = "Q", ExtensionData = new() { ["hotkey"] = "W" } };
+    Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(shortcut, panelTarget)) && packets.Count == 2 && packets.All(p => p.Key == 81),
+        "panel shortcut reaches the shared keyboard backend");
+    packets.Clear();
+    Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(shortcut)) && packets.Count == 2 && packets.All(p => p.Key == 87),
+        "wheel shortcut honors the legacy override");
+    packets.Clear();
+    shortcut.Parameter = "Ctrl+A,Ctrl+B";
+    Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(shortcut, panelTarget)) && packets.Count == 0, "private input never falls back to a sequence");
+    foreach (string alias in new[] { "Text", "String" })
+    {
+        packets.Clear();
+        Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(new ActionItem { Type = alias, Parameter = " \t" }, panelTarget)) &&
+            packets.Select(p => p.Scan).SequenceEqual(new ushort[] { 32, 32, 9, 9 }) && packets.All(p => p.Key == 0 && (p.Flags & 4) != 0), alias + " Unicode whitespace");
     }
 }
 finally { ActionExecutor.ResetTestSeams(); }
@@ -95,21 +157,21 @@ LegacyActionMigration.Upgrade(full, registry);
 Check(command.Type == "None" && command.Parameter == "placeholder" && full.CancelAction.Type == "None" && !WheelProfile.IsActionConfigured(command), "disabled plugin and native records stay blocked");
 Check(nested.Type == "WebUrl" && ring.Type == "Ocr" && snapshot.Type == "Folder", "hidden branches migrate");
 Check(other.Type == "Plugin" && outside.Type == "Plugin" && PluginActionRequest.TryCreate(outside, out _), "unrelated contributions remain plugins");
-Check(NativeAction.TryPrepare(panel, out var launch) && launch.Mode == ProcessLaunchMode.Administrator && launch.Arguments == "--old", "explicit mode wins");
+Check(NativeActionValidator.IsValid(panel) && NativeActionParameters.TryGetMode(panel, "Launch", out var mode1) && mode1 == ProcessLaunchMode.Administrator && NativeActionParameters.Arguments(panel) == "--old", "explicit mode wins");
 panel.Parameter = "updated"; panel.ExtensionData.Remove("launchMode");
-Check(NativeAction.TryPrepare(panel, out launch) && launch.Mode == ProcessLaunchMode.StandardUser && launch.Parameter == "updated", "legacy fallback and edits");
+Check(NativeActionValidator.IsValid(panel) && NativeActionParameters.TryGetMode(panel, "Launch", out var mode2) && mode2 == ProcessLaunchMode.StandardUser && NativeActionParameters.Value(panel, "Launch", false) == "updated", "legacy fallback and edits");
 foreach (string invalid in new[] { "1", "", "ADMINISTRATOR", "unknown" })
 {
     panel.ExtensionData["launchMode"] = invalid;
-    Check(!NativeAction.TryPrepare(panel, out _), "invalid mode rejected: " + invalid);
+    Check(!NativeActionValidator.IsValid(panel), "invalid mode rejected: " + invalid);
 }
 foreach (var (alias, canonical) in new[] { ("OpenFolder", "Folder"), ("Url", "WebUrl"), ("ScreenOcr", "Ocr"), ("TileRestore", "Tile") })
 {
     var action = new ActionItem { Type = alias, Parameter = alias == "TileRestore" ? "" : "value" };
-    Check(NativeAction.TryPrepare(action, out var parsed) && parsed.Type == canonical && (alias != "TileRestore" || parsed.Parameter == "Restore"), alias);
+    Check(NativeActionValidator.IsValid(action) && NativeActionTypes.CanonicalType(action.Type) == canonical && (alias != "TileRestore" || NativeActionParameters.Value(action, canonical, false) == "Restore"), alias);
 }
 foreach (string invalid in new[] { "NaN", "Infinity", "0", "101" })
-    Check(!NativeAction.TryPrepare(new() { Type = "WindowOpacity", Parameter = invalid }, out _), "opacity: " + invalid);
+    Check(!NativeActionValidator.IsValid(new() { Type = "WindowOpacity", Parameter = invalid }), "opacity: " + invalid);
 full.CancelAction.Type = "Command";
 var saved = JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(full))!;
 LegacyActionMigration.Upgrade(saved, registry);

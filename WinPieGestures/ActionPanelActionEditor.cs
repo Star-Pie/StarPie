@@ -36,8 +36,7 @@ internal sealed class ActionPanelActionEditor : Window
         _pickPath = pickPath ?? PickPath;
         _validate = validate ?? (action => Task.Run(() => action.Type == PluginActionBinding.TypeName
             ? PluginHost.ValidateActionParameters(action)
-            : new PluginActionValidation { PluginMessage = NativeAction.CanonicalType(action.Type) != null &&
-                !NativeAction.TryPrepare(action, out _) ? I18n.T("NativeActionInvalid") : null }));
+            : new PluginActionValidation { PluginMessage = !NativeActionValidator.IsValid(action, privateInput: true) ? I18n.T("NativeActionInvalid") : null }));
         _enqueue = enqueue ?? ActionExecutor.ExecuteForTesting;
         _pickShellTool = pickShellTool ?? PickShellTool;
         Title = ActionPanelUi.T("EditAction"); Width = 760; Height = 580; MinWidth = 520; MinHeight = 380;
@@ -107,7 +106,7 @@ internal sealed class ActionPanelActionEditor : Window
                 }
             }));
         }
-        else if (NativeAction.CanonicalType(_item.Type) != null)
+        else if (NativeActionTypes.CanonicalType(_item.Type) != null)
             BuildNativeFields(NativeActionFields.Panel(_item.Type));
         else _status.Text = I18n.T("InputPanelActionUnavailable");
     }

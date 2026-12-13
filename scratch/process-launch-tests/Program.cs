@@ -597,7 +597,7 @@ internal static class Program
             string fullId = id + "." + (type == "ShellTool" ? "shellTool" : type.ToLowerInvariant());
             Check(!PluginHost.TryGetAction(fullId, out _), "cold startup does not preload " + type);
             var action = new ActionItem { Type = type, Parameter = "test", RunAsStandardUser = type == "Launch" };
-            Check(NativeAction.TryPrepare(action, out _), "native parameters validate without plugins " + type);
+            Check(NativeActionValidator.IsValid(action), "native parameters validate without plugins " + type);
             Check(!PluginHost.TryGetAction(fullId, out _), "validation does not load " + type);
             var editor = new ContributedActionParameterPanel();
             editor.SetAction(action);

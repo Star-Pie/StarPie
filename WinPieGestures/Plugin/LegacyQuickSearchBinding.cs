@@ -11,12 +11,8 @@ internal static class LegacyQuickSearchBinding
     {
         bool system = string.Equals(action.Type, "System", StringComparison.OrdinalIgnoreCase);
         if (!system) return false;
-        var parameters = ActionParameterProjection.Project(action);
-        return IsSearchPreset(parameters[nameof(action.Parameter)]);
+        return LegacyActionMigration.IsQuickSearchPreset(NativeActionParameters.Value(action, "System", privateInput: false));
     }
-
-    internal static bool IsSearchPreset(string? preset) => preset?.Trim().ToLowerInvariant() is
-        "quicksearch" or "quickfinder" or "nativesearch" or "文件秒搜" or "快速秒搜" or "原生秒搜";
 
     internal static ActionItem Project(AppConfig? config) => new()
     {
