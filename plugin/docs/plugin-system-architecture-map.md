@@ -760,7 +760,7 @@ flowchart TD
 
     GESTURE --> EXEC
     EXEC -->|Type=Plugin| PLUGIN_EXEC
-    EXEC -->|原生动作| NATIVE["NativeAction.TryPrepare / Execute"]
+    EXEC -->|原生动作| NATIVE["NativeActionDispatcher.Dispatch()"]
     PLUGIN_EXEC --> RUNTIME_EXEC
     RUNTIME_EXEC --> CALLS
     CALLS --> ACTION_PATH
@@ -783,7 +783,7 @@ flowchart TD
 ```text
 GestureController
 └─ ActionExecutor.Execute(ActionItem)
-   ├─ 原生动作 → NativeAction.TryPrepare() → Execute()
+   ├─ 原生动作 → NativeActionDispatcher.Dispatch() → 原生功能模块
    │
    └─ PluginHost.ExecutePluginAction()
       └─ PluginRuntime.ExecuteAction()
@@ -1045,12 +1045,12 @@ flowchart LR
     URL["请求打开网址<br/>PluginHostActionInvoker.OpenUrl()"]
     CLIP["请求写入剪贴板<br/>PluginHostActionInvoker.SetClipboardText()"]
 
-    EXEC_HOTKEY["执行快捷键输入<br/>ActionExecutor.ExecuteHotkey()"]
-    EXEC_TEXT["执行文本输入<br/>ActionExecutor.SendTextInput()"]
-    EXEC_LAUNCH["执行程序启动<br/>ActionExecutor.ExecuteLaunch()"]
-    EXEC_FOLDER["执行文件夹操作<br/>ActionExecutor.ExecuteFolder()"]
-    EXEC_URL["执行网址打开<br/>ActionExecutor.ExecuteWebUrl()"]
-    EXEC_CLIP["安全写入剪贴板<br/>ActionExecutor.SafeSetClipboardText()"]
+    EXEC_HOTKEY["执行快捷键输入<br/>InputActions.ExecuteHotkey()"]
+    EXEC_TEXT["执行文本输入<br/>InputActions.SendTextInput()"]
+    EXEC_LAUNCH["执行程序启动<br/>LaunchActions.ExecuteLaunch()"]
+    EXEC_FOLDER["执行文件夹操作<br/>LaunchActions.ExecuteFolder()"]
+    EXEC_URL["执行网址打开<br/>LaunchActions.ExecuteWebUrl()"]
+    EXEC_CLIP["安全写入剪贴板<br/>ClipboardActions.SafeSetClipboardText()"]
 
     PLUGIN --> HOSTAPI
     HOSTAPI --> INVOKER
@@ -1077,7 +1077,7 @@ flowchart LR
 插件 IActionContribution.ExecuteAsync()
 └─ _context.Host.SendHotkey(...)
    └─ PluginHostActionInvoker.SendHotkey()
-      └─ ActionExecutor.ExecuteHotkey()
+      └─ InputActions.ExecuteHotkey()
 ```
 
 适配层位于：
@@ -1186,7 +1186,7 @@ flowchart TB
     SDK["初始化<br/>IStarPiePlugin.Initialize() / IActionContribution.ExecuteAsync()"]
     INVOKER["执行统一调用<br/>PluginInvoker.Invoke()"]
     SERVICE["请求发送快捷键<br/>PluginHostActionInvoker.SendHotkey() / Launch() / OpenFolder()"]
-    CORE["执行快捷键输入<br/>ActionExecutor.ExecuteHotkey() / ExecuteLaunch() / ExecuteFolder()"]
+    CORE["复用原生模块<br/>InputActions / LaunchActions / ShellActions"]
 
     APP --> HOST
     HOST --> RUNTIME
@@ -1218,7 +1218,7 @@ flowchart TB
 | SDK 契约层 | `IStarPiePlugin`、`IActionContribution` | 插件实现的公共接口 |
 | 调度层 | `PluginInvoker` | 超时、取消、后台执行和失败统计 |
 | 宿主服务层 | `PluginHostActionInvoker` | 将 SDK 调用转到主程序功能 |
-| 主程序执行层 | `ActionExecutor`、`WindowTiler` 等 | 执行真实系统操作 |
+| 主程序执行层 | `InputActions`、`LaunchActions`、`WindowTiler` 等 | 执行真实系统操作 |
 
 ## 16. 关键类和方法速查
 
@@ -1254,10 +1254,11 @@ flowchart TB
 | `PluginHostActionInvoker.SendHotkey()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将 SDK 快捷键调用转到宿主 |
 | `PluginHostActionInvoker.Launch()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将启动程序调用转到宿主 |
 | `PluginHostActionInvoker.OpenFolder()` | `WinPieGestures/Plugin/PluginHostServices.cs` | 将打开文件夹调用转到宿主 |
-| `ActionExecutor.Execute()` | `WinPieGestures/ActionExecutor.cs` | 主程序动作总入口 |
-| `ActionExecutor.ExecuteHotkey()` | `WinPieGestures/ActionExecutor.cs` | 执行快捷键模拟 |
-| `ActionExecutor.ExecuteLaunch()` | `WinPieGestures/ActionExecutor.cs` | 执行程序启动 |
-| `ActionExecutor.ExecuteFolder()` | `WinPieGestures/ActionExecutor.cs` | 执行文件夹打开 |
+| `ActionExecutor.ExecuteCore()` | `WinPieGestures/ActionExecutor.cs` | 队列与同步路径的共用分流入口 |
+| `NativeActionDispatcher.Dispatch()` | `WinPieGestures/NativeActions/NativeActionDispatcher.cs` | 分派十四种原生动作 |
+| `InputActions.ExecuteHotkey()` | `WinPieGestures/NativeActions/InputActions.cs` | 执行快捷键模拟 |
+| `LaunchActions.ExecuteLaunch()` | `WinPieGestures/NativeActions/LaunchActions.cs` | 执行程序启动 |
+| `LaunchActions.ExecuteFolder()` | `WinPieGestures/NativeActions/LaunchActions.cs` | 执行文件夹打开 |
 
 ## 17. 一句话总结
 
@@ -1269,7 +1270,7 @@ PluginInstance 负责单插件生命周期；
 PluginCatalog 负责运行时贡献点；
 PluginContext 负责 SDK 边界；
 PluginInvoker 负责安全执行；
-ActionExecutor 等主程序类负责真正的宿主功能。
+ActionExecutor 负责队列和分流；NativeActionDispatcher 负责原生动作分派；底层模块提供宿主功能。
 ```
 
 插件可以拥有自己的业务逻辑，但不能越过 `IPluginContext` 直接访问主程序内部类型。

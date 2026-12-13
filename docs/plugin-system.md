@@ -34,7 +34,7 @@
 - `Bool` 未填视为 false；取消勾选必须写入 false。
 - 数字始终以 `InvariantCulture` 读写。
 - 可选数值不得用 0 表示“未填”，必须区分缺失与显式非法值。
-- 原生动作使用 `NativeActionFields` 和现有表单，不需要插件实例。插件编辑器仅为普通 `Plugin` 动作查找贡献点。
+- 原生动作使用 `NativeActionFields` 和现有表单，不需要插件实例；快捷键录制和文本编辑保留专用控件。插件编辑器仅为普通 `Plugin` 动作查找贡献点。
 
 插件级设置页使用 `ISettingsPageRegistry`：
 
@@ -65,6 +65,8 @@
 SDK 1.12 候选通过可选派生上下文 IImageCapturePluginContext / ITextResultPluginContext 提供有界 BGRA32 截图及主题文本结果窗口。旧 IPluginContext 与 OCR 专用接口不变。新文本结果服务分别在展示、复制、打开时检查 Ui / Clipboard / Process；打开仅接受显式 HTTP(S)，不会记录私密链接。完整契约和限制见 [图片工具 API](../plugin/docs/image-tools.md)。
 
 SDK 1.13在上述接口上增加动态语言标题、可选增强服务广告及静态插件名称/说明翻译。扫码插件最低 apiVersion=1.12，检测到增强服务时使用动态标题，否则回退到已翻译的 ShowAsync 标题。SDK 1.11 缺少原始图片服务，仍拒绝扫码插件；新宿主继续接受旧 SDK 插件。主程序版本号与 SDK 程序集身份保持不变，兼容判断使用实际最低 API 次版本。
+
+宿主服务通过 `PluginHostServices` 和 `PluginImageTools` 里的适配器直接复用输入、启动、窗口、剪贴板等底层模块。不要重新构造动作、递归入队或从插件获得原生分派器。旧 SDK 的能力约定不变。
 
 产生后果的宿主服务检查各自能力：
 

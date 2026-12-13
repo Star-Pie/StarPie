@@ -184,7 +184,7 @@ flowchart TD
 | `PluginParameterForm.cs` | 根据 `ParameterField` 声明生成宿主统一风格的参数控件，不允许插件提供自定义 XAML。 |
 | `PluginHostServices.cs` | 实现 `IPluginContext` 的日志、设置、通知、剪贴板、进程、窗口、截屏、系统预设与事件服务；有副作用的服务保留能力检查。 |
 | `LegacyActionMigration.cs` | 在旧配置读取边界转换历史绑定，排除已退役的安装包。 |
-| `ActionParameterProjection.cs` | 将原生动作参数投影给表单和队列，不依赖插件对象。 |
+| `ActionParameterProjection.cs` | 将原生动作参数投影给表单和旧配置迁移，运行时无需组装参数字典。 |
 
 当前插件动作执行的核心路径是：
 
@@ -511,7 +511,9 @@ sequenceDiagram
 
 ## 8.1 原生动作与扩展插件
 
-`ActionExecutor` 消费动作快照。快捷键和文本直接使用宿主输入实现；`NativeAction` 处理程序、文件夹、网址、命令、系统与右键工具、系统预设、OCR 与五种窗口操作。不构造插件输入、加载上下文或租约。
+`ActionExecutor` 消费动作快照并复核目标。`NativeActionDispatcher` 同级分派快捷键、文本、程序、文件夹、网址、命令、系统与右键工具、系统预设、OCR 与五种窗口操作。原生动作不构造插件输入、加载上下文或租约。
+
+SDK 宿主服务适配器在既有权限边界内直接复用 `InputActions`、`LaunchActions`、`ShellActions`、`SystemActions` 等模块。普通快捷键与文本共享串行化锁，避免来自插件后台任务的输入穿插到轮盘动作中。
 
 `Type="Plugin"` 才能通过 `PluginHost` 创建插件动作请求。原有的快捷搜索预设先转换为独立搜索插件的普通动作。旧配置、别名及禁用处理见 [配置兼容规范](../../docs/config-compatibility.md)。
 
@@ -749,7 +751,7 @@ sequenceDiagram
 
 文件：`WinPieGestures/ActionExecutor.cs`
 
-所有动作先进入一个单读者 `Channel<ActionEnvelope>`。这保证内置 Sequential 动作和插件 Sequential 动作按顺序进入动作线程。
+队列通过单读者 `Channel<ActionEnvelope>` 顺序消费动作快照。同步 `Execute` 入口与队列消费者共用 `ExecuteCore`；设置页的测试按钮仍须使用 `ExecuteForTesting` 入队。
 
 插件分支只调用 `PluginHost`，不会直接接触插件对象。
 
