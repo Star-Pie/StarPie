@@ -8,7 +8,6 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Threading;
 
 namespace WinPieGestures;
@@ -43,10 +42,6 @@ public partial class App : Application
 
 	[DllImport("shell32.dll", SetLastError = true)]
 	private static extern void SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string AppID);
-
-	[DllImport("user32.dll")]
-	[return: MarshalAs(UnmanagedType.Bool)]
-	private static extern bool SetForegroundWindow(nint hWnd);
 
 	[StructLayout(LayoutKind.Sequential)]
 	private struct PROCESS_POWER_THROTTLING_STATE
@@ -388,17 +383,6 @@ public partial class App : Application
 		}
 
 		MainSettingsWindow.ShowSettings(tabIndex);
-		try
-		{
-			nint handle = new WindowInteropHelper(MainSettingsWindow).Handle;
-			if (handle != IntPtr.Zero)
-			{
-				SetForegroundWindow(handle);
-			}
-		}
-		catch
-		{
-		}
 	}
 
 	private static void SettingsWindow_Closed(object? sender, EventArgs e)
