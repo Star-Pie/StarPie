@@ -102,7 +102,7 @@ internal static class ActionTypeCatalog
         {
             if (PluginActionBinding.BuildPluginActionItems().Count > 0) return true;
             if (PluginHost.InstalledCount > 0) return true;
-            if (PluginRegistryStore.SnapshotEntries().Any(entry => !LegacyActionMigration.IsRetired(entry.Id))) return true;
+            if (PluginRegistryStore.SnapshotEntries().Any(entry => !PluginPaths.UsesRetiredNamespace(entry.Id))) return true;
             if (PluginHost.Candidates.Count > 0) return true;
         }
         catch

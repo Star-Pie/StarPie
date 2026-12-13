@@ -302,7 +302,7 @@ internal static class PluginHost
         }
 
         PluginManifest manifest = scan.Manifest;
-        if (LegacyActionMigration.IsRetired(manifest.Id))
+        if (PluginPaths.UsesRetiredNamespace(manifest.Id))
             return new PluginInstallResult { Success = false, Error = I18n.T("RetiredPlugin") };
 
         lock (Gate)
@@ -1006,7 +1006,7 @@ internal static class PluginHost
             // ① 已登记（含开发者外部路径）
             foreach (PluginRegistryEntry entry in PluginRegistryStore.SnapshotEntries())
             {
-                if (LegacyActionMigration.IsRetired(entry.Id)) continue;
+                if (PluginPaths.UsesRetiredNamespace(entry.Id)) continue;
                 PluginScanResult scan = ScanEntry(entry);
 
                 // 关键：已在内存里的实例必须「就地更新」，绝不能 new 一个替换掉。
@@ -1055,12 +1055,12 @@ internal static class PluginHost
             foreach (string directory in Directory.GetDirectories(PluginPaths.Root))
             {
                 string name = Path.GetFileName(directory);
-                if (name.StartsWith(".pending-delete", StringComparison.OrdinalIgnoreCase) || LegacyActionMigration.IsRetired(name)) continue;
+                if (name.StartsWith(".pending-delete", StringComparison.OrdinalIgnoreCase) || PluginPaths.UsesRetiredNamespace(name)) continue;
                 if (!File.Exists(PluginPaths.GetManifestPath(directory))) continue;
 
                 PluginScanResult scan = PluginScanner.ScanInstalledPlugin(directory);
                 if (!scan.Accepted || scan.Manifest == null) continue;
-                if (LegacyActionMigration.IsRetired(scan.Manifest.Id) || !knownIds.Add(scan.Manifest.Id)) continue;
+                if (PluginPaths.UsesRetiredNamespace(scan.Manifest.Id) || !knownIds.Add(scan.Manifest.Id)) continue;
 
                 var entry = new PluginRegistryEntry
                 {
