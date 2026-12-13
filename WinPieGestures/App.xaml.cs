@@ -298,6 +298,7 @@ public partial class App : Application
 				{
 					Plugins.PluginHost.Initialize();
 					startup.Mark("PluginCatalogReady");
+					_ = Plugins.PluginHost.CleanupRetiredPluginsAsync();
 				}
 				catch (Exception ex)
 				{

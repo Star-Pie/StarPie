@@ -23,17 +23,24 @@ internal static class LegacyActionMigration
 
     internal static bool IsRetired(string? id) => id != null && Retired.ContainsKey(id.Trim());
 
+    internal static bool TryGetRetiredType(string id, out string type) => Retired.TryGetValue(id, out type!);
+
     // 配置早于 PluginHost 初始化。只读旧偏好，不初始化插件、不移动目录、不触发损坏恢复写盘。
     private static HashSet<string> DisabledTypes(string path)
     {
         var disabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (!File.Exists(path)) return disabled;
-            var file = JsonSerializer.Deserialize<PluginRegistryFile>(File.ReadAllText(path),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            foreach (var entry in file?.Entries ?? [])
-                if (entry is { Enabled: false, Id: not null } && Retired.TryGetValue(entry.Id, out string? type)) disabled.Add(type);
+            // 先读登记、后读存档：与清理时先存档、后注销的顺序相反，避免跨过两次替换漏读禁用项。
+            if (PluginRegistryStore.ReadCheckedFile(path) is string text)
+            {
+                var file = JsonSerializer.Deserialize<PluginRegistryFile>(text,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                foreach (var entry in file?.Entries ?? [])
+                    if (entry is { Enabled: false, Id: not null } && Retired.TryGetValue(entry.Id, out string? type)) disabled.Add(type);
+            }
+            foreach (var id in RetiredPluginCleanup.DisabledIds(path))
+                if (Retired.TryGetValue(id, out string? type)) disabled.Add(type);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

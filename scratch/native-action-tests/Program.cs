@@ -314,5 +314,7 @@ Check(json.RootElement.GetProperty("entries").EnumerateArray().All(e => !e.TryGe
 var manifest = JsonSerializer.Deserialize<PluginManifest>("""{"ClaimedTypes":"malformed obsolete value"}""")!;
 Check(!JsonSerializer.Serialize(manifest).Contains("ClaimedTypes") && typeof(PluginManifest).GetProperty("ClaimedTypes")!.IsDefined(typeof(ObsoleteAttribute)), "ignored manifest and retained SDK member");
 Check(!PluginHost.IsInitialized, "no plugin runtime needed");
+try { RetiredPluginCleanupTests.Run(root, Check); }
+catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; AppLogger.Shutdown(); return; }
 AppLogger.Shutdown();
 Console.WriteLine($"PASS: {checks} native action checks");
