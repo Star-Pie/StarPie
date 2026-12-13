@@ -457,7 +457,6 @@ public class SlotViewModel : INotifyPropertyChanged, IDisposable
 			OnPropertyChanged("IsCommandType");
 			OnPropertyChanged("IsSwitchWindowType");
 			OnPropertyChanged("IsTileType");
-			OnPropertyChanged("IsOcrType");
 			OnPropertyChanged("IsShellToolType");
 			OnPropertyChanged("IsPluginType");
 		}
@@ -736,7 +735,6 @@ public class SlotViewModel : INotifyPropertyChanged, IDisposable
 
 	public bool IsSystemType => Type == "System";
 
-	public bool IsOcrType => Type == "Ocr" || Type == "ScreenOcr";
 
 	public bool IsShellToolType => Type == "ShellTool";
 
@@ -978,7 +976,6 @@ public class SlotViewModel : INotifyPropertyChanged, IDisposable
 		OnPropertyChanged(nameof(IsFolderType));
 		OnPropertyChanged(nameof(IsSystemType));
 		OnPropertyChanged(nameof(IsCommandType));
-		OnPropertyChanged(nameof(IsOcrType));
 		OnPropertyChanged(nameof(IsShellToolType));
 		OnPropertyChanged(nameof(CommandTerminal));
 		OnPropertyChanged(nameof(Terminals));

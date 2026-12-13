@@ -321,6 +321,6 @@ public static class ActionExecutor
 		}
 
 		AppLogger.LogWarn($"Plugin action failed: {action.PluginActionRef}, Reason='{outcome.Message}'");
-		Plugins.PluginHost.NotifyUser("插件动作执行失败", outcome.Message);
+		Plugins.PluginHost.NotifyActionFailure(action, outcome);
 	}
 }

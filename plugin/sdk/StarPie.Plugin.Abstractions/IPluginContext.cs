@@ -71,7 +71,7 @@ public interface IPluginContext
     IHostWindowService Windows { get; }
 
     /// <summary>
-    /// 屏幕截取（框选截屏 + 文字识别）。
+    /// 旧版框选识字入口，依赖可选的 OCR 插件。通用截图请使用 IImageCapturePluginContext.Images。
     /// 执行面需要 <see cref="PluginCapability.ScreenCapture"/> 能力。
     /// </summary>
     IHostScreenCaptureService ScreenCapture { get; }

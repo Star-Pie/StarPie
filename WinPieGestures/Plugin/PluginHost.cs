@@ -836,6 +836,13 @@ internal static class PluginHost
     /// </summary>
     public static void NotifyUser(string title, string message) => ActionNotifications.Show(title, message);
 
+    internal static void NotifyActionFailure(ActionItem item, PluginExecuteOutcome outcome)
+    {
+        bool unavailable = outcome.Failure is PluginFailureKind.NotEnabled or PluginFailureKind.ActionNotFound;
+        string message = unavailable && LegacyOcrBinding.IsCurrent(item) ? I18n.T("OcrPluginUnavailable") : outcome.Message;
+        NotifyUser(I18n.T("ActionTypePluginShort"), message);
+    }
+
     /// <summary>插件列表快照（供插件管理页）。</summary>
     public static List<PluginInstance> ListInstances()    {
         lock (Gate)

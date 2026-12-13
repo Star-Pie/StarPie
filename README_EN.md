@@ -88,7 +88,7 @@ StarPie **v2.0.0** consolidates the improvements since v1.7.4 and concludes the 
 | **Wheel Interaction** | 4 / 8 / 12 sectors, center-core actions, cascading sub-wheels, honeycomb fans, and outer-escape cancellation |
 | **Trail Gestures** | Up to three segments, eight-direction combinations, trail overlays, segment sensitivity, and release hints |
 | **Actions and Windows** | Hotkeys, apps, URLs, folders, commands, system controls, window switching, tiling, cross-monitor moves, pinning, and transparency |
-| **Screen OCR** | Offline Windows recognition, AI vision APIs, and custom HTTP OCR |
+| **Screen OCR plugin** | Offline Windows recognition, AI vision APIs, and custom HTTP OCR |
 | **Configuration** | Two-pane focused editing, live wheel preview, cascading action editing, copy/paste, list sorting, and undo/redo |
 | **Visual Customization** | Multiple wheel shapes, independent primary/secondary themes, per-sector overrides, and five Theme Studio styles with theme import/export |
 | **Built-in Quick Finder** | v2.0.0 includes app pre-indexing, category filters, and keyboard controls. It runs independently of Everything. |
@@ -244,11 +244,11 @@ StarPie **v2.0.0** consolidates the improvements since v1.7.4 and concludes the 
 | **Open URLs** | Use the system default, Chrome, Edge, Firefox, or a custom browser |
 | **Open Folders** | Open local paths and system locations such as Desktop or Downloads |
 | **Run Commands** | CMD, PowerShell, WSL, and hidden-terminal modes |
-| **Screen OCR** | Select a screen region for local, AI, or custom HTTP recognition |
+| **Screen OCR plugin** | Select a screen region for local, AI, or custom HTTP recognition |
 | **Window Management** | Switch, tile, move across monitors, pin, or adjust transparency |
 | **System Controls** | Lock, volume, media, Task View, virtual desktops, and other system functions |
 
-In the current source tree, app launch, URLs, folders, commands, shell tools, OCR, window management, and system controls are available without plugins. Action execution and display icons are independent: each action can use a built-in vector icon, program icon, or custom image regardless of its action type.
+In the current source tree, app launch, URLs, folders, commands, shell tools, window management, and system controls are available without plugins. Action execution and display icons are independent: each action can use a built-in vector icon, program icon, or custom image regardless of its action type.
 
 ---
 
@@ -264,7 +264,7 @@ The plugin system and Theme Studio are included in v2.0.0 stable, which consolid
 ### 🧩 Plugin System
 
 > [!IMPORTANT]
-> **The current source differs from the v2.0.0 release.** Twelve core actions are built in again. Macros, sounds, and Quick Search remain separate extensions.
+> **The current source differs from the v2.0.0 release.** Eleven core actions are built in again. OCR, macros, sounds, and Quick Search are separate extensions.
 
 StarPie uses a lightweight **.NET in-process DLL plugin architecture**. Plugins reference the standalone
 `StarPie.Plugin.Abstractions` contract assembly and register actions and other contributions through `Initialize`. The host creates
@@ -276,6 +276,7 @@ Interaction events and wheel structures also have extension points, allowing fur
 > 📖 **Plugin development**: current documentation, APIs, architecture, examples, and historical material are collected in [StarPie Plugin Resources](plugin/README.md).
 > 🔗 **Official plugin repository**: [GitHub](https://github.com/Star-Pie/StarPie-Official-Plugins) · [AtomGit mirror](https://atomgit.com/Star-Pie/StarPie-Official-Plugins). The host pins a snapshot at `plugin/StarPie-Official-Plugins/`. The latest plugin source lives on the independent repository’s `main` branch.
 
+- **Screen OCR**: the host still owns screenshot selection and system screenshots. Install and enable `starpie.plugin.ocr`, then choose Screen OCR under Plugin Actions. Windows OCR is local by default. AI and custom HTTP providers send the selected image to your configured endpoint. Legacy bindings migrate automatically. To import preferences, choose the old `config.json` from the plugin settings, re-enter any API key and save.
 - **Optional extensions**: refresh the catalog and confirm installation in Plugins & Extensions, or import a trusted `.spkg`. Opening settings no longer prompts you to install core actions. The host does not bundle official plugin DLLs.
 - **Local community installation**: place a community `.dll` in the **`plugin` folder beside the executable**, rescan, and install from its candidate card, or select the file with the manual community-plugin installer.
 - **⚠️ Dropping a `.dll` into `plugin` copies only that DLL**: icons, resources, and dependencies are not copied with it. For a **full-package installation**, select the DLL beside `plugin.json` through the manual installer; recognizing the manifest enables whole-directory copying.

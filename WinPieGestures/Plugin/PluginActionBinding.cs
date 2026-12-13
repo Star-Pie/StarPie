@@ -12,7 +12,7 @@ namespace WinPieGestures.Plugins;
 /// <para>
 /// <b>为什么需要单独一个类型</b>：插件动作与内置动作在界面上的差别在于 ——
 /// 内置动作靠 <see cref="ActionItem.Type"/> 一个字符串就能唯一定位
-/// （<c>"Hotkey"</c> / <c>"Ocr"</c> / <c>"Tile"</c>…），而插件动作有 N 个，
+/// （<c>"Hotkey"</c> / <c>"Launch"</c> / <c>"Tile"</c>…），而插件动作有 N 个，
 /// 全都持久化成同一个 <c>Type="Plugin"</c>，真正的身份在
 /// <see cref="ActionItem.PluginActionRef"/> 里。
 /// </para>

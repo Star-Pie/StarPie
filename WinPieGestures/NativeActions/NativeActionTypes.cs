@@ -5,7 +5,7 @@ internal static class NativeActionTypes
 {
     private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Hotkey", "Text", "Launch", "Folder", "WebUrl", "Command", "ShellTool", "System", "Ocr",
+        "Hotkey", "Text", "Launch", "Folder", "WebUrl", "Command", "ShellTool", "System",
         "Tile", "ToggleTopmost", "MoveMonitor", "WindowOpacity", "SwitchWindow",
     };
 
@@ -17,7 +17,6 @@ internal static class NativeActionTypes
         if (key.Equals("String", StringComparison.OrdinalIgnoreCase)) return "Text";
         if (key.Equals("OpenFolder", StringComparison.OrdinalIgnoreCase)) return "Folder";
         if (key.Equals("Url", StringComparison.OrdinalIgnoreCase)) return "WebUrl";
-        if (key.Equals("ScreenOcr", StringComparison.OrdinalIgnoreCase)) return "Ocr";
         if (key.Equals("TileRestore", StringComparison.OrdinalIgnoreCase)) return "Tile";
         return null;
     }

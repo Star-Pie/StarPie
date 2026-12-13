@@ -15,7 +15,7 @@ StarPie 将 CAD 类软件中的空间手势轮盘扩展到 Windows 桌面全局�
 | `RadialWindow.xaml(.cs)` | 透明轮盘窗口、渲染与动画 |
 | `SettingsWindow.xaml(.cs)` | 按需创建的设置控制台和实时预览 |
 | `ActionExecutor.cs` | 动作快照、单读者队列、目标复核、消费回执和分流 |
-| `NativeActions/NativeActionDispatcher.cs` | 十四种原生动作的统一执行入口；不加载插件、不反调调度器 |
+| `NativeActions/NativeActionDispatcher.cs` | 十三种原生动作的统一执行入口；不加载插件、不反调调度器 |
 | `NativeActions/` | 原生类型归一化、字段读取、参数校验、表单声明和底层功能实现 |
 | `ConfigManager.cs` 与模型 | 配置读写、导入导出和兼容 |
 | `WinPieGestures/Plugin/` | 插件宿主、运行时、安装、能力与参数 UI |
@@ -48,7 +48,7 @@ Plugin implementation → StarPie.Plugin.Abstractions only
 
 - 队列和同步入口共用 `ActionExecutor.ExecuteCore`。`None` 是空操作，`OpenWheel` 属于轮盘导航，`ActionPanel` 是会话请求；这些不是普通原生动作。历史快捷搜索预设先转为普通插件请求。
 - `NativeActionTypes` 将稳定名称和别名归一化，`NativeActionParameters` 只读取当前动作需要的参数，`NativeActionValidator` 为编辑器和执行路径提供共用校验。`NativeActionFields` 负责表单声明，不创建插件身份、生命周期或可变注册表。
-- `Hotkey`、`Text` 和十二种基础动作同级分派。输入、启动、Shell、窗口、系统和剪贴板服务分别位于 `NativeActions/`；OCR 与平铺继续复用 `OcrManager` 和 `WindowTiler`。SDK 宿主服务直接调用底层模块，不重新排队；输入服务与轮盘共享同一把锁。
+- `Hotkey`、`Text` 和十一种基础动作同级分派。输入、启动、Shell、窗口、系统和剪贴板服务分别位于 `NativeActions/`；平铺继续复用 `WindowTiler`。宿主保留 `ScreenSnipWindow` 和通用图像服务，识字由普通插件 `starpie.plugin.ocr.recognize` 完成。SDK 的旧 OCR 入口只提交插件动作，其余底层服务按各自契约执行；输入服务与轮盘共享同一把锁。
 - UI 不直接承担插件加载、执行或状态机。
 - `PluginHost` 是主程序与插件系统的唯一接缝。
 - `PluginRuntime` 统一实例、激活、租约、停用与卸载；各路径模块拥有强类型请求和自身策略。

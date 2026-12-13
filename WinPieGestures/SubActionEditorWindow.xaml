@@ -396,25 +396,6 @@
                       <ComboBox Style="{StaticResource FlatComboBoxStyle}" Height="30" SelectedValuePath="Key" DisplayMemberPath="Value" ItemsSource="{Binding Source={x:Static local:SlotViewModel.SystemPresets}}" SelectedValue="{Binding SelectedSystemPreset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
 
-                    <!-- (8) 截屏识字 OCR 面板 -->
-                    <StackPanel Visibility="{Binding IsOcrType, Converter={StaticResource BoolToVis}}">
-                      <Grid Margin="0,0,0,6">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,6" VerticalAlignment="Center">
-                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="✂️" FontSize="14" FontFamily="Segoe UI Emoji, Segoe UI Symbol, Segoe UI" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <TextBlock Text="默认调用 Windows 本地原生 OCR 离线引擎 (0延迟 · 隐私安全)" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                          </StackPanel>
-                        </Border>
-                        <Button Grid.Column="1" Content="✂️ 立即测试截屏" Style="{StaticResource ModernButtonStyle}" Height="32" Padding="10,0" Margin="6,0,0,0" Click="SubTestOcr_Click" ToolTip="立即启动全屏框选测试 OCR 识别效果" />
-                        <Button Grid.Column="2" Content="⚙️ 接口配置" Style="{StaticResource ModernButtonStyle}" Height="32" Padding="8,0" Margin="6,0,0,0" Click="SubOpenOcrSettings_Click" ToolTip="配置 OCR 引擎（本地引擎 / AI 视觉大模型 / 自定义 HTTP）" />
-                      </Grid>
-                    </StackPanel>
-
                     <!-- (9) 系统与右键工具面板 -->
                     <StackPanel Visibility="{Binding IsShellToolType, Converter={StaticResource BoolToVis}}">
                       <Grid Margin="0,0,0,6">

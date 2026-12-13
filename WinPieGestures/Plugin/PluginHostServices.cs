@@ -408,9 +408,13 @@ internal sealed class PluginCommandService : PluginGatedService, IHostCommandSer
 /// </summary>
 internal sealed class PluginShellService : PluginGatedService, IHostShellService
 {
+    private readonly PluginCapability _capabilities;
+    private readonly string _pluginId;
     public PluginShellService(string pluginId, PluginCapability capabilities)
         : base(pluginId, capabilities, PluginCapability.Process, nameof(IHostShellService))
     {
+        _pluginId = pluginId;
+        _capabilities = capabilities;
     }
 
     /// <summary>
@@ -445,6 +449,12 @@ internal sealed class PluginShellService : PluginGatedService, IHostShellService
     {
         RequireCapability();
         if (string.IsNullOrWhiteSpace(verb)) return false;
+        if (LegacyOcrBinding.IsShellVerb(verb))
+        {
+            if (mode != ProcessLaunchMode.Default) return false;
+            new PluginScreenCaptureService(_pluginId, _capabilities).CaptureAndRecognize();
+            return true;
+        }
         return Guard(nameof(InvokeWithMode), () => ShellActions.ExecuteShellToolWithMode(verb, mode));
     }
 
@@ -452,6 +462,12 @@ internal sealed class PluginShellService : PluginGatedService, IHostShellService
     {
         RequireCapability();
         if (string.IsNullOrWhiteSpace(verb)) return false;
+
+        if (LegacyOcrBinding.IsShellVerb(verb))
+        {
+            new PluginScreenCaptureService(_pluginId, _capabilities).CaptureAndRecognize();
+            return true;
+        }
 
         // 返回 true 的语义刻意保守：只表示「宿主接受了这次调用」。
         // ExecuteShellTool 是 33 个分支的 switch，其中不少分支在上下文不适用时静默 return
@@ -597,9 +613,7 @@ internal sealed class PluginScreenCaptureService : PluginGatedService, IHostScre
     {
         RequireCapability();
 
-        // 执行体内部是 Task.Run 起来的异步流程（开头还有一个 35ms 的等待，
-        // 目的是别把尚未淡出干净的轮盘截进全屏图里），所以这里只负责「发起」。
-        Guard(nameof(CaptureAndRecognize), () => { OcrManager.StartCaptureAndRecognize(); return true; });
+        LegacyOcrBinding.Enqueue();
     }
 }
 

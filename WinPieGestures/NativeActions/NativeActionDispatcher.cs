@@ -33,7 +33,6 @@ internal static class NativeActionDispatcher
             case "Command": return Result(LaunchActions.ExecuteCommandWithMode(value, mode, NativeActionParameters.Terminal(item)));
             case "ShellTool": return Result(ShellActions.ExecuteShellToolWithMode(value, mode));
             case "System": return Result(SystemActions.ExecuteSystem(value));
-            case "Ocr": OcrManager.StartCaptureAndRecognize(); break;
             case "Tile": WindowTiler.ExecuteTile(value); break;
             case "ToggleTopmost": WindowTiler.ToggleWindowTopmost(""); break;
             case "MoveMonitor": WindowTiler.MoveWindowToNextMonitor(); break;

@@ -35,7 +35,6 @@ internal static class ActionTypeCatalog
         AddNative(items, "MoveMonitor", showIcons ? "🖥️ " : "", "ActionTypeMoveMonitorShort");
         AddNative(items, "ToggleTopmost", showIcons ? "📌 " : "", "ActionTypeTopmostShort");
         AddNative(items, "WindowOpacity", showIcons ? "👁️ " : "", "ActionTypeOpacityShort");
-        AddNative(items, "Ocr", showIcons ? "📝 " : "", "ActionTypeOcrShort");
         AddNative(items, "ShellTool", showIcons ? "⚡ " : "", "ActionTypeShellToolShort");
         AddNative(items, "System", showIcons ? "⚙️ " : "", "ActionTypeSystemShort");
 
@@ -69,7 +68,6 @@ internal static class ActionTypeCatalog
         AddNative(items, "WebUrl", "🌐 ", "ActionTypeWebUrlShort");
         AddNative(items, "Folder", "📁 ", "ActionTypeFolderShort");
         AddNative(items, "Command", "💻 ", "ActionTypeCommandShort");
-        AddNative(items, "Ocr", "📝 ", "ActionTypeOcrShort");
 
         AddNative(items, "WindowManager", "🪟 ", "ActionTypeWindowManagerShort");
 

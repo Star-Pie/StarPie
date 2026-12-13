@@ -8,7 +8,7 @@ Images.SelectRegionAsync(token)：用户框选，Esc/右键/Alt+F4 返回 null�
 
 CapturedImage 为调用方拥有的 BGRA32 byte[]，宽高以物理像素计、紧密排列，ScreenX/ScreenY 为屏幕原点。最多 4M 像素、单边 4096；框选冻结全景另限 12M 像素。这些上限不是实际工作集保证。请处理选择过大/桌面过大的失败；无需 BMP/PNG 编解码，不能持久化到配置或日志。任务结束后释放引用。
 
-截图不执行 OCR，不读取 OCR Provider，不发起网络请求。旧 ScreenCapture.CaptureAndRecognize() 保持原约定。
+截图不执行 OCR，不读取 OCR Provider，不发起网络请求。旧 `ScreenCapture.CaptureAndRecognize()` 已废弃但保留签名，通过普通队列转交 `starpie.plugin.ocr.recognize`。插件未安装或不可用时不打开选择器，不自动安装。新插件直接使用 `Images.SelectRegionAsync`，尤其是 OCR 插件本身，禁止调用旧入口递归发起识别。
 
 ## 文本结果
 

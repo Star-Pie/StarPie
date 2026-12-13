@@ -19,7 +19,7 @@ internal static class NativeActionValidator
         mode = ProcessLaunchMode.Default;
         if (type == "Text") return value.Length != 0;
         if (type == "Hotkey") return !string.IsNullOrWhiteSpace(value);
-        if (type is not ("Ocr" or "ToggleTopmost" or "MoveMonitor") && string.IsNullOrWhiteSpace(value)) return false;
+        if (type is not ("ToggleTopmost" or "MoveMonitor") && string.IsNullOrWhiteSpace(value)) return false;
         if (value.Length > PluginApi.MaxParameterValueLength) return false;
         if (type is "Launch" or "Command" or "ShellTool")
         {
@@ -46,7 +46,7 @@ internal static class NativeActionValidator
             "SwitchWindow" => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int slot) && slot is >= 1 and <= MaxSlot,
             "WindowOpacity" => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double opacity) &&
                 double.IsFinite(opacity) && opacity is >= WindowTiler.MinOpacityPercent and <= WindowTiler.MaxOpacityPercent,
-            "Folder" or "Ocr" or "ToggleTopmost" or "MoveMonitor" => true,
+            "Folder" or "ToggleTopmost" or "MoveMonitor" => true,
             _ => false,
         };
     }

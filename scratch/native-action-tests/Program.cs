@@ -30,7 +30,7 @@ ActionItem Old(string type, string parameter = "placeholder") => new()
     ExtensionData = new() { ["Parameter"] = parameter, ["future"] = "retained" },
 };
 var parameters = new Dictionary<string, string> { ["Launch"] = "demo.exe", ["Command"] = "sentinel", ["WebUrl"] = "https://example.invalid/",
-    ["Folder"] = "demo", ["ShellTool"] = "copy_path", ["System"] = "Minimize", ["Ocr"] = "", ["Tile"] = "2L", ["MoveMonitor"] = "",
+    ["Folder"] = "demo", ["ShellTool"] = "copy_path", ["System"] = "Minimize", ["Tile"] = "2L", ["MoveMonitor"] = "",
     ["ToggleTopmost"] = "", ["SwitchWindow"] = "2", ["WindowOpacity"] = "80" };
 foreach (var (type, value) in parameters)
 {
@@ -56,7 +56,7 @@ foreach (var type in new[] { "Hotkey", "Text", "String" })
 }
 parameters["Hotkey"] = "Ctrl+Q";
 parameters["Text"] = " \t\n";
-Check(parameters.Count == 14, "all native action families covered");
+Check(parameters.Count == 13, "all native action families covered");
 // Prevent real input even if the input cases are accidentally routed around the dispatcher.
 InputActions.KeyboardInputSenderOverride = _ => throw new InvalidOperationException("input bypassed dispatcher");
 InputActions.LegacyKeyboardInputOverride = (_, _, _, _) => throw new InvalidOperationException("legacy bypass");
@@ -184,6 +184,94 @@ var legacySearch = new ActionItem { Type = "System", Parameter = "Minimize", Ext
 Check(LegacyQuickSearchBinding.Matches(legacySearch) && LegacyQuickSearchBinding.Project(null).Type == "Plugin", "old search redirects to a plugin");
 legacySearch.ExtensionData["parameter"] = "Minimize";
 Check(!LegacyQuickSearchBinding.Matches(legacySearch) && NativeActionValidator.IsValid(legacySearch), "regular system preset stays native");
+// OCR no longer participates in native dispatch, including profiles already upgraded by the previous host.
+Check(!cold.Any(a => a.Tag is "Ocr" or "ScreenOcr") && !ActionTypeCatalog.BuildAggregatedActionTypes().Any(a => a.Tag == "Ocr"), "no native OCR picker");
+Check(NativeActionTypes.CanonicalType("Ocr") == null && NativeActionTypes.CanonicalType("ScreenOcr") == null, "no native OCR handler");
+foreach (bool migrated in new[] { false, true })
+{
+    var bindings = new[] { new ActionItem { Type = "Ocr" }, new ActionItem { Type = "ScreenOcr" }, Old("Ocr"),
+        new ActionItem { Type = "ShellTool", Parameter = "builtin_ocr" }, new ActionItem { Type = "ShellTool", Parameter = "StarPie.Builtin.ScreenOCR" },
+        new ActionItem { Type = "ShellTool", Parameter = "Ocr" }, new ActionItem { Type = "ShellTool", Parameter = "ScreenOcr" },
+        new ActionItem { Type = "ShellTool", Parameter = "stale", ExtensionData = new() { ["Parameter"] = "builtin_ocr" } },
+        Old("ShellTool", "builtin_ocr") };
+    foreach (var binding in bindings)
+    {
+        binding.Name = "custom"; binding.IconKey = "custom-icon"; binding.SubActions.Add(new() { Type = "Text", Parameter = "stay" });
+        var previous = new AppConfig { NativeActionsMigrated = migrated, CancelAction = binding };
+        LegacyActionMigration.Upgrade(previous, registry);
+        Check(binding.Type == "Plugin" && binding.PluginActionRef?.FullId == "starpie.plugin.ocr.recognize" &&
+            PluginActionRequest.TryCreate(binding, out var request) && request!.FullId == "starpie.plugin.ocr.recognize", "ordinary OCR request");
+        Check(binding.Name == "custom" && binding.IconKey == "custom-icon" && binding.SubActions.Single().Parameter == "stay", "presentation and subtree preserved");
+        var savedBinding = JsonSerializer.Serialize(binding);
+        LegacyActionMigration.Upgrade(previous, registry);
+        Check(JsonSerializer.Serialize(binding) == savedBinding && !binding.IsMenuActionAvailable, "missing plugin retains idempotent binding");
+    }
+}
+var savedOcr = JsonSerializer.Deserialize<AppConfig>("""{"OcrConfig":{"Provider":"Custom","AutoCopyToClipboard":false,"future":120},"NativeActionsMigrated":true,"CancelAction":{"Type":"ScreenOcr"}}""")!;
+LegacyActionMigration.Upgrade(savedOcr, registry);
+using (var roundtrip = JsonDocument.Parse(JsonSerializer.Serialize(savedOcr)))
+{
+    var config = roundtrip.RootElement.GetProperty("OcrConfig");
+    Check(!config.GetProperty("AutoCopyToClipboard").GetBoolean() && config.GetProperty("future").GetInt32() == 120 &&
+        config.GetProperty("Provider").GetString() == "Custom", "old OCR settings roundtrip without a host model");
+}
+Check(!JsonSerializer.Serialize(new AppConfig()).Contains("OcrConfig"), "no default OCR settings on new installs");
+string disabledOcr = Path.Combine(root, "disabled-ocr.json");
+File.WriteAllText(disabledOcr, """{"entries":[{"id":"starpie.builtin.ocr","enabled":false}]}""");
+var noOcr = new AppConfig { CancelAction = Old("Ocr"), GestureMappings = [new() { Action = new() { Type = "Ocr" } }] };
+LegacyActionMigration.Upgrade(noOcr, disabledOcr);
+Check(noOcr.CancelAction.Type == "None" && noOcr.GestureMappings[0].Action.Type == "None", "explicit old OCR disable survives");
+var invalidShell = new AppConfig { CancelAction = new() { Type = "ShellTool", Parameter = "builtin_ocr", ExtensionData = new() { ["launchMode"] = "Administrator" } } };
+LegacyActionMigration.Upgrade(invalidShell, registry);
+Check(invalidShell.CancelAction.Type == "None", "invalid legacy shell mode never activates capture");
+var unrelated = Old("Ocr"); unrelated.PluginActionRef!.ContributionId = "future";
+LegacyActionMigration.Upgrade(new AppConfig { CancelAction = unrelated }, registry);
+Check(unrelated.PluginActionRef.FullId == "starpie.builtin.ocr.future", "do not redirect unknown contributions");
+Check(typeof(IHostScreenCaptureService).GetMethod("CaptureAndRecognize")!.IsDefined(typeof(ObsoleteAttribute)), "legacy public SDK entry remains available");
+// On a cold host, a missing plugin must never dispatch a real action or open the selector.
+Check(typeof(ActionItem).Assembly.GetType("WinPieGestures.OcrManager") == null &&
+    typeof(ActionItem).Assembly.GetType("WinPieGestures.ScreenSnipWindow") != null, "only the common capture surface belongs to the host");
+string? unavailable = null;
+PluginHost.NotificationSink = (_, message) => unavailable = message;
+try
+{
+    Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(savedOcr.CancelAction)) &&
+        unavailable == I18n.T("OcrPluginUnavailable") && PluginHost.InstalledCount == 0,
+        "missing OCR reaches PluginHost and reports unavailability without installation");
+}
+finally { PluginHost.NotificationSink = null; }
+var screenshot = new ActionItem { Type = "System", Parameter = "Screenshot" };
+Check(NativeActionValidator.IsValid(screenshot), "system screenshot preset remains native");
+var capture = new PluginImageCaptureService("fixture", PluginCapability.None);
+try { capture.SelectRegionAsync(default).GetAwaiter().GetResult(); throw new Exception("capture gate missing"); }
+catch (PluginCapabilityDeniedException e) { Check(e.Capability == PluginCapability.ScreenCapture, "shared image gate precedes selector"); }
+using (var cancelled = new CancellationTokenSource())
+{
+    cancelled.Cancel();
+    try { new PluginImageCaptureService("fixture", PluginCapability.ScreenCapture).SelectRegionAsync(cancelled.Token).GetAwaiter().GetResult(); throw new Exception("cancelled capture started"); }
+    catch (OperationCanceledException) { Check(true, "cancelled selection exits before desktop access"); }
+}
+using (var ready = new ManualResetEventSlim())
+{
+    ActionItem? queuedOcr = null;
+    ActionExecutor.ActionExecutionOverride = (action, _) => { queuedOcr = action; ready.Set(); };
+    try
+    {
+        var denied = new PluginScreenCaptureService("fixture", PluginCapability.None);
+        try { denied.CaptureAndRecognize(); throw new Exception("capture permission missing"); }
+        catch (PluginCapabilityDeniedException e) { Check(e.Capability == PluginCapability.ScreenCapture && !ready.IsSet, "old endpoint still gated"); }
+        var legacyHost = new PluginScreenCaptureService("fixture", PluginCapability.ScreenCapture);
+        legacyHost.CaptureAndRecognize();
+        Check(ready.Wait(3000) && queuedOcr != null && LegacyOcrBinding.IsCurrent(queuedOcr), "legacy SDK queues the new plugin ID without activation");
+        ready.Reset();
+        var restricted = new PluginShellService("fixture", PluginCapability.Process);
+        try { restricted.Invoke("ScreenOcr"); throw new Exception("indirect capture gate missing"); }
+        catch (PluginCapabilityDeniedException e) { Check(e.Capability == PluginCapability.ScreenCapture && !ready.IsSet, "legacy shell cannot bypass capture gate"); }
+        var oldShell = new PluginShellService("fixture", PluginCapability.Process | PluginCapability.ScreenCapture);
+        Check(oldShell.Invoke("builtin_ocr") && ready.Wait(3000) && queuedOcr != null && LegacyOcrBinding.IsCurrent(queuedOcr), "legacy shell request uses plugin queue");
+    }
+    finally { ActionExecutor.ResetTestSeams(); }
+}
 var command = Old("Command");
 var panel = Old("Launch", "demo.exe");
 panel.RunAsStandardUser = true;
@@ -198,7 +286,7 @@ var full = new AppConfig { Profiles = [new() { Layers = [layer], CenterAction = 
     GestureMappings = [new() { Action = other }, new() { Action = outside }], CancelAction = new() { Type = "Command", Parameter = "sentinel" } };
 LegacyActionMigration.Upgrade(full, registry);
 Check(command.Type == "None" && command.Parameter == "placeholder" && full.CancelAction.Type == "None" && !WheelProfile.IsActionConfigured(command), "disabled plugin and native records stay blocked");
-Check(nested.Type == "WebUrl" && ring.Type == "Ocr" && snapshot.Type == "Folder", "hidden branches migrate");
+Check(nested.Type == "WebUrl" && LegacyOcrBinding.IsCurrent(ring) && snapshot.Type == "Folder", "hidden branches migrate");
 Check(other.Type == "Plugin" && outside.Type == "Plugin" && PluginActionRequest.TryCreate(outside, out _), "unrelated contributions remain plugins");
 Check(NativeActionValidator.IsValid(panel) && NativeActionParameters.TryGetMode(panel, "Launch", out var mode1) && mode1 == ProcessLaunchMode.Administrator && NativeActionParameters.Arguments(panel) == "--old", "explicit mode wins");
 panel.Parameter = "updated"; panel.ExtensionData.Remove("launchMode");
@@ -208,7 +296,7 @@ foreach (string invalid in new[] { "1", "", "ADMINISTRATOR", "unknown" })
     panel.ExtensionData["launchMode"] = invalid;
     Check(!NativeActionValidator.IsValid(panel), "invalid mode rejected: " + invalid);
 }
-foreach (var (alias, canonical) in new[] { ("OpenFolder", "Folder"), ("Url", "WebUrl"), ("ScreenOcr", "Ocr"), ("TileRestore", "Tile") })
+foreach (var (alias, canonical) in new[] { ("OpenFolder", "Folder"), ("Url", "WebUrl"), ("TileRestore", "Tile") })
 {
     var action = new ActionItem { Type = alias, Parameter = alias == "TileRestore" ? "" : "value" };
     Check(NativeActionValidator.IsValid(action) && NativeActionTypes.CanonicalType(action.Type) == canonical && (alias != "TileRestore" || NativeActionParameters.Value(action, canonical, false) == "Restore"), alias);

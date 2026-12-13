@@ -2335,9 +2335,6 @@ public partial class RadialWindow : Window
 		case "Folder":
 		case "OpenFolder":
 			return IconHelper.GetSvgPathByKey("Folder");
-		case "Ocr":
-		case "ScreenOcr":
-			return "M2,4C2,2.89 2.9,2 4,2H8V4H4V8H2V4M22,4V8H20V4H16V2H20C21.1,2 22,2.89 22,4M2,20V16H4V20H8V22H4C2.9,22 2,21.1 2,20M20,20H16V22H20C21.1,22 22,21.1 22,20V16H20V20M7,7H17V9H13V17H11V9H7V7Z";
 		case "Hotkey":
 			return "M19,15H5V5H19M19,3H5C3.89,3 3,3.89 3,5V15C3,16.1 3.89,17 5,17H19C20.1,17 21,16.1 21,15V5C21,3.89 20.1,3 19,3M2,18H22V20H2V18Z";
 		case "Command":

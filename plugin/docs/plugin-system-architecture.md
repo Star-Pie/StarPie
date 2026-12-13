@@ -511,7 +511,7 @@ sequenceDiagram
 
 ## 8.1 原生动作与扩展插件
 
-`ActionExecutor` 消费动作快照并复核目标。`NativeActionDispatcher` 同级分派快捷键、文本、程序、文件夹、网址、命令、系统与右键工具、系统预设、OCR 与五种窗口操作。原生动作不构造插件输入、加载上下文或租约。
+`ActionExecutor` 消费动作快照并复核目标。`NativeActionDispatcher` 同级分派快捷键、文本、程序、文件夹、网址、命令、系统与右键工具、系统预设与五种窗口操作。OCR 识别是单独的插件动作，复用宿主通用框选服务。原生动作不构造插件输入、加载上下文或租约。
 
 SDK 宿主服务适配器在既有权限边界内直接复用 `InputActions`、`LaunchActions`、`ShellActions`、`SystemActions` 等模块。普通快捷键与文本共享串行化锁，避免来自插件后台任务的输入穿插到轮盘动作中。
 

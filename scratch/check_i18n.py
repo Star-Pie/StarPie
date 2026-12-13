@@ -200,7 +200,7 @@ NATIVE_REQUIRED_KEYS = [
     "FocusSwitchWindowIndexLabel", "TileCycleLabel", "TileCycleBackLabel", "ActionTypeTileRestoreShort",
     "TerminalCmd", "TerminalPowerShell", "TerminalWsl", "TerminalCmdHidden", "TerminalPowerShellHidden", "TerminalWslHidden",
     "ActionTypeHotkeyShort", "ActionTypeLaunchShort", "ActionTypeWebUrlShort", "ActionTypeFolderShort",
-    "ActionTypeShellToolShort", "ActionTypeSystemShort", "ActionTypeCommandShort", "ActionTypeOcrShort",
+    "ActionTypeShellToolShort", "ActionTypeSystemShort", "ActionTypeCommandShort", "OcrPluginUnavailable",
     "ActionTypeWindowManagerShort", "ActionTypeSwitchWindowShort", "ActionTypeTileShort", "ActionTypeMoveMonitorShort",
     "ActionTypeTopmostShort", "ActionTypeOpacityShort", "ActionTypePluginShort", "ActionPanelTitle", "PortalAction",
 ]

@@ -68,7 +68,7 @@ internal static class Program
             {
                 NativeActionDispatcher.ExecutionOverride = (type, value, mode, monitor, _) =>
                 {
-                    Check(type == "Ocr" ? monitor == null : type == "Launch" && value == "demo.exe" && mode == ProcessLaunchMode.Default, "native launch consumes its own snapshot");
+                    Check(type == "ToggleTopmost" ? monitor == null : type == "Launch" && value == "demo.exe" && mode == ProcessLaunchMode.Default, "native launch consumes its own snapshot");
                     observed.Add(monitor);
                     return true;
                 };
@@ -76,7 +76,7 @@ internal static class Program
                     "consume in reverse order without rebinding cursor or crossing invocation Tasks");
                 var invalid = new ActionEnvelope(first.Action, new ActionExecutionContext(0,0,"",() => false), "Left");
                 Check(!ActionExecutor.ProcessActionEnvelope(invalid) && observed.Count==2, "invalid gesture target prevents dispatch");
-                Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(new ActionItem { Type="Ocr" })) && observed[^1] == null,
+                Check(ActionExecutor.ProcessActionEnvelope(new ActionEnvelope(new ActionItem { Type="ToggleTopmost" })) && observed[^1] == null,
                     "later unrelated action has no ambient monitor state");
             }
             finally { NativeActionDispatcher.ExecutionOverride=null; }

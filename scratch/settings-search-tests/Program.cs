@@ -91,13 +91,15 @@ internal static class Program
         Navigate("Windows 开机自启动", "StartupTitle", "StartupTitleText");
         Check(Find<RadioButton>("NavTab3").IsChecked == true, "startup result opens system settings");
 
-        Navigate("OCR", "OcrCardTitle", "OcrCardTitleText");
-        Check(Find<Border>("Tab3_OcrCardBorder").Visibility == Visibility.Visible && config.ConfigMode == "Simple",
+        Navigate("OCR", "SettingsSearchMarketplace", "MarketFilterCombo");
+        Check(Find<RadioButton>("MarketTabButton").IsChecked == true, "OCR search opens the plugin market without installing anything");
+        Navigate("系统运行日志", "LogsTitle", "LogsTitleText");
+        Check(Find<Border>("Tab3_LogsCardBorder").Visibility == Visibility.Visible && config.ConfigMode == "Simple",
             "a search can temporarily reveal a specific advanced setting without changing the mode");
 
         Navigate("更新源", "UpdateSourceTitle", "UpdateSourceComboBox");
         Check(Find<RadioButton>("NavTab4").IsChecked == true &&
-            Find<Border>("Tab3_OcrCardBorder").Visibility == Visibility.Collapsed,
+            Find<Border>("Tab3_LogsCardBorder").Visibility == Visibility.Collapsed,
             "update source opens and the temporary advanced reveal is reset");
 
         Navigate("插件下载源", "SettingsSearchPluginSource", "PluginDownloadChannelComboBox");

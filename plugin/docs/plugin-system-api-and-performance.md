@@ -132,7 +132,7 @@ IPluginContext
 ├── Commands        CMD / PowerShell / WSL 命令
 ├── Shell           Explorer Shell 动词
 ├── Windows         窗口控制
-├── ScreenCapture   截屏和 OCR
+├── ScreenCapture   旧版 OCR 请求（已废弃，需独立 OCR 插件）
 ├── System          系统预设
 ├── Info            宿主环境信息
 ├── Notify          非侵入式通知
@@ -597,7 +597,7 @@ string? text = context.Host.GetClipboardText();
 | `Commands` | 在 CMD、PowerShell 或 WSL 中运行命令 | `Process` |
 | `Shell` | 对活动 Explorer 选中项执行 Shell 动词 | `Process` |
 | `Windows` | 平铺、置顶、透明度、跨屏、激活任务栏槽位 | `WindowControl` |
-| `ScreenCapture` | 框选截屏并进行 OCR | `ScreenCapture` |
+| `ScreenCapture` | 旧 `CaptureAndRecognize()` 转交独立 OCR 插件；原始图像使用 `Images.SelectRegionAsync` | `ScreenCapture` |
 | `System` | 最小化、任务视图、音量、锁屏、关机等预设 | `InputSimulation`，按实际行为补充 `Process` |
 | `Notify` | 托盘气泡等非侵入式通知 | `Ui`（按实际行为） |
 | `Log` | 插件独立日志 | 无 |

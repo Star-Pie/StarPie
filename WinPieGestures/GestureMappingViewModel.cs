@@ -116,7 +116,6 @@ public class GestureMappingViewModel : INotifyPropertyChanged
 			if (t == "Url") return "WebUrl";
 			if (t == "App") return "Launch";
 			if (t == "OpenFolder") return "Folder";
-			if (t == "ScreenOcr") return "Ocr";
 			return t;
 		}
 		set
@@ -383,7 +382,6 @@ public class GestureMappingViewModel : INotifyPropertyChanged
 		OnPropertyChanged(nameof(IsCommandType));
 		OnPropertyChanged(nameof(IsSwitchWindowType));
 		OnPropertyChanged(nameof(IsTileType));
-		OnPropertyChanged(nameof(IsOcrType));
 		OnPropertyChanged(nameof(IsShellToolType));
 		OnPropertyChanged(nameof(ShellToolTitle));
 		OnPropertyChanged(nameof(BrowseShellToolTip));
@@ -490,7 +488,6 @@ public class GestureMappingViewModel : INotifyPropertyChanged
 				OnPropertyChanged(nameof(IsCommandType));
 				OnPropertyChanged(nameof(IsSwitchWindowType));
 				OnPropertyChanged(nameof(IsTileType));
-				OnPropertyChanged(nameof(IsOcrType));
 				OnPropertyChanged(nameof(IsShellToolType));
 				OnPropertyChanged(nameof(IsWindowManagerType));
 				OnPropertyChanged(nameof(WindowManagerSubMode));
@@ -530,7 +527,6 @@ public class GestureMappingViewModel : INotifyPropertyChanged
 
 	public bool IsTileType => Type == "Tile";
 
-	public bool IsOcrType => Type == "Ocr" || Type == "ScreenOcr";
 
 	public bool IsShellToolType => Type == "ShellTool";
 
