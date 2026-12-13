@@ -58,7 +58,7 @@ internal readonly record struct NativeAction(string Type, string Parameter, Proc
             }
             else if (type == "Launch" && bool.TryParse(fields[HostActionFields.RunAsStandardUser], out bool standard) && standard)
                 mode = ProcessLaunchMode.StandardUser;
-            if (type == "ShellTool" && mode != ProcessLaunchMode.Default && !ActionExecutor.SupportsShellToolLaunchMode(value.Trim()))
+            if (type == "ShellTool" && mode != ProcessLaunchMode.Default && !ShellActions.SupportsShellToolLaunchMode(value.Trim()))
                 return false;
         }
         if (type == "System" && !SlotViewModel.SystemPresets.ContainsKey(value) && !LegacyQuickSearchBinding.IsSearchPreset(value)) return false;
@@ -77,18 +77,18 @@ internal readonly record struct NativeAction(string Type, string Parameter, Proc
     {
         switch (Type)
         {
-            case "Launch": return ActionExecutor.ExecuteLaunchWithMode(Parameter, Arguments, Mode, targetMonitor: monitor);
-            case "Command": return ActionExecutor.ExecuteCommandWithMode(Parameter, Mode, Terminal);
-            case "ShellTool": return ActionExecutor.ExecuteShellToolWithMode(Parameter, Mode);
-            case "Folder": ActionExecutor.ExecuteFolder(Parameter); break;
-            case "WebUrl": ActionExecutor.ExecuteWebUrl(Parameter, Browser, BrowserPath, privateInput); break;
-            case "System": return ActionExecutor.ExecuteSystem(Parameter);
+            case "Launch": return LaunchActions.ExecuteLaunchWithMode(Parameter, Arguments, Mode, targetMonitor: monitor);
+            case "Command": return LaunchActions.ExecuteCommandWithMode(Parameter, Mode, Terminal);
+            case "ShellTool": return ShellActions.ExecuteShellToolWithMode(Parameter, Mode);
+            case "Folder": LaunchActions.ExecuteFolder(Parameter); break;
+            case "WebUrl": LaunchActions.ExecuteWebUrl(Parameter, Browser, BrowserPath, privateInput); break;
+            case "System": return SystemActions.ExecuteSystem(Parameter);
             case "Ocr": OcrManager.StartCaptureAndRecognize(); break;
             case "Tile": WindowTiler.ExecuteTile(Parameter); break;
             case "ToggleTopmost": WindowTiler.ToggleWindowTopmost(""); break;
             case "MoveMonitor": WindowTiler.MoveWindowToNextMonitor(); break;
             case "WindowOpacity": WindowTiler.SetWindowOpacity(Parameter); break;
-            case "SwitchWindow": ActionExecutor.ExecuteSwitchWindow(Parameter); break;
+            case "SwitchWindow": WindowActions.ExecuteSwitchWindow(Parameter); break;
             default: return false;
         }
         return true;

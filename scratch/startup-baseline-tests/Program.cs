@@ -124,7 +124,7 @@ internal static class Program
                         var child = profile.GetEffectiveAction(sector, slot);
                         Check(child != null && WheelProfile.IsActionConfigured(child), $"secondary slot {sector}/{slot} is actionable");
                         if (child?.Type == "Hotkey")
-                            Check(ActionExecutor.ParseHotkey(child.Parameter).MainKey != 0, $"recognized default shortcut {child.Parameter}");
+                            Check(InputActions.ParseHotkey(child.Parameter).MainKey != 0, $"recognized default shortcut {child.Parameter}");
                     }
                 }
                 Check(layer.Actions[1].SubActions[0].Name == I18n.T("DefaultWheelCopyWindowScreenshot"),

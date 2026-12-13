@@ -103,8 +103,8 @@ internal static class PluginHost
     /// <summary>托盘气泡注入点。UI 层设置后插件通知即可显示为气泡。</summary>
     public static Action<string, string>? NotificationSink
     {
-        get => PluginNotificationHub.Sink;
-        set => PluginNotificationHub.Sink = value;
+        get => ActionNotifications.Sink;
+        set => ActionNotifications.Sink = value;
     }
 
     public static bool IsInitialized => _initialized;
@@ -834,25 +834,7 @@ internal static class PluginHost
     /// <para>优先走托盘气泡；没有可用托盘时降级为写日志 —— <b>绝不用 MessageBox</b>，
     /// 因为它会阻塞动作线程。</para>
     /// </summary>
-    public static void NotifyUser(string title, string message)
-    {
-        if (string.IsNullOrWhiteSpace(message)) return;
-
-        try
-        {
-            Action<string, string>? sink = PluginNotificationHub.Sink;
-            if (sink != null)
-            {
-                sink(title ?? "StarPie 插件", message);
-                return;
-            }
-        }
-        catch
-        {
-        }
-
-        AppLogger.LogInfo($"[plugin] 提示：{title} - {message}");
-    }
+    public static void NotifyUser(string title, string message) => ActionNotifications.Show(title, message);
 
     /// <summary>插件列表快照（供插件管理页）。</summary>
     public static List<PluginInstance> ListInstances()    {
@@ -1507,7 +1489,7 @@ internal static class PluginHost
                     h.ConsecutiveStartupFailures = 0;
                 });
 
-                PluginNotificationHub.Sink?.Invoke(
+                ActionNotifications.Sink?.Invoke(
                     "StarPie 已进入插件安全模式",
                     "检测到连续两次启动异常，已临时禁用上次加载的插件。请到「插件」页检查。");
             }

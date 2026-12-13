@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace WinPieGestures.Plugins;
+namespace WinPieGestures;
 
 /// <summary>Canonicalize one chord; never allow the legacy raw-text/sequence fallback.</summary>
 internal static class InputPanelHotkey
@@ -35,7 +35,7 @@ internal static class InputPanelHotkey
             }
         }
         normalized = string.Join("+", tokens);
-        var parsed = ActionExecutor.ParseHotkey(normalized);
+        var parsed = InputActions.ParseHotkey(normalized);
         if (parsed.Steps.Count != 1 || parsed.Steps[0].MainKey == 0 || parsed.SequenceKeys.Count != 1 ||
             parsed.Steps[0].Modifiers.Count != modifiers.Count)
         { normalized = ""; return false; }

@@ -570,16 +570,16 @@ public partial class ShellActionPickerWindow : Window
 
 	private static void DetectToolAvailability()
 	{
-		bool has7z = ActionExecutor.Find7ZipExecutable() != null;
-		bool hasBandizip = ActionExecutor.FindBandizipExecutable() != null;
-		bool hasWinRar = ActionExecutor.FindWinRarExecutable() != null;
-		bool hasVsCode = ActionExecutor.FindExecutableInPath("code") != null ||
-		                 ActionExecutor.FindExecutableInPath("code.cmd") != null;
-		bool hasGit = ActionExecutor.FindExecutableInPath("git-bash.exe") != null ||
+		bool has7z = ShellActions.Find7ZipExecutable() != null;
+		bool hasBandizip = ShellActions.FindBandizipExecutable() != null;
+		bool hasWinRar = ShellActions.FindWinRarExecutable() != null;
+		bool hasVsCode = ShellActions.FindExecutableInPath("code") != null ||
+		                 ShellActions.FindExecutableInPath("code.cmd") != null;
+		bool hasGit = ShellActions.FindExecutableInPath("git-bash.exe") != null ||
 		              File.Exists(@"C:\Program Files\Git\git-bash.exe") ||
 		              File.Exists(@"C:\Program Files (x86)\Git\git-bash.exe") ||
 		              File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Git\git-bash.exe"));
-		bool hasWt = ActionExecutor.FindExecutableInPath("wt.exe") != null ||
+		bool hasWt = ShellActions.FindExecutableInPath("wt.exe") != null ||
 		             File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\wt.exe"));
 
 		foreach (var tool in PredefinedShellTools)

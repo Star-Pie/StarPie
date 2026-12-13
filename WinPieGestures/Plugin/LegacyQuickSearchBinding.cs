@@ -29,4 +29,15 @@ internal static class LegacyQuickSearchBinding
             [nameof(config.QuickSearchPinned)] = config.QuickSearchPinned ? "true" : "false",
         },
     };
+
+    internal static void Execute(ActionExecutionContext? context)
+    {
+        var action = Project(ConfigManager.CurrentConfig);
+        var outcome = PluginHost.ExecutePluginAction(action, context?.PluginTargetContext != null ? context : null);
+        if (!outcome.Success && !outcome.QueuedToBackground)
+        {
+            AppLogger.LogWarn($"Quick Search unavailable: {outcome.Message}");
+            PluginHost.NotifyUser(I18n.T("QuickSearchUnavailableTitle"), I18n.T("QuickSearchUnavailableHint"));
+        }
+    }
 }
