@@ -44,9 +44,10 @@ internal static class Program
 			Directory.CreateDirectory(_root);
 			_sourceIcons = Path.Combine(_root, "source-icons");
 			Directory.CreateDirectory(_sourceIcons);
-			foreach (string fileName in SvgFiles)
+			string[] colors = { "#111111", "#222222", "#333333", "#444444" };
+			for (int i = 0; i < SvgFiles.Length; i++)
 			{
-				WriteSvg(Path.Combine(_sourceIcons, fileName), "#336699");
+				WriteSvg(Path.Combine(_sourceIcons, SvgFiles[i]), colors[i]);
 			}
 			if (!VerifyCandidateAssembly())
 			{
@@ -90,6 +91,7 @@ internal static class Program
 			Run("standard monochrome W3C/Lucide SVGs roundtrip", StandardMonochromeSvgRoundTrip);
 			Run("canonical imported SVGs roundtrip", CanonicalImportedSvgRoundTrip);
 			Run("linked wheel profile package preserves references, SVGs and rollback", PortalProfileTransfer);
+			Run("re-importing identical bundle deduplicates icons and bounds suffixes", ReimportDeduplicatesAndBoundsSuffixes);
 		}
 		catch (Exception ex)
 		{
@@ -127,6 +129,77 @@ internal static class Program
 				throw new InvalidOperationException("The link, associated resources or unknown fields failed to survive.");
 		}
 		if (Directory.Exists(destination)) throw new InvalidOperationException("Cancelled linked import left resources behind.");
+	}
+
+	private static void ReimportDeduplicatesAndBoundsSuffixes()
+	{
+		string package1 = Path.Combine(_root, "dedup-1.starpie-config");
+		string package2 = Path.Combine(_root, "dedup-2.starpie-config");
+		string targetIcons = Path.Combine(_root, "dedup-target-icons");
+		string thirdIcons = Path.Combine(_root, "dedup-third-icons");
+		Directory.CreateDirectory(targetIcons);
+
+		JsonObject config = CreateConfig(Action("custom:icon_a"), null, null, null);
+		PortableConfigBundle.Export(config.ToJsonString(), package1, _sourceIcons);
+
+		// First import into targetIcons creates exactly 1 SVG with bounded content-hash suffix.
+		string firstKey;
+		using (var tx1 = PortableConfigBundle.PrepareImport(package1, targetIcons))
+		{
+			firstKey = FindFirstIconKey(tx1.ConfigJson);
+			Assert(firstKey.StartsWith("custom:icon_a_portable_", StringComparison.Ordinal), "first import key prefix");
+			Assert(CountFiles(targetIcons) == 1, "first import should create 1 file");
+			tx1.Commit();
+		}
+
+		// Re-importing the exact same bundle without committing reuses the existing file (0 new files).
+		using (var txUncommitted = PortableConfigBundle.PrepareImport(package1, targetIcons))
+		{
+			string reusedKey = FindFirstIconKey(txUncommitted.ConfigJson);
+			Assert(reusedKey == firstKey, "uncommitted re-import must reuse existing key");
+			Assert(CountFiles(targetIcons) == 1, "uncommitted re-import must not duplicate files");
+			// intentionally do NOT Commit() -> Dispose must NOT delete the reused pre-existing file
+		}
+		Assert(CountFiles(targetIcons) == 1, "disposing uncommitted re-import deleted pre-existing icon");
+
+		// Re-export from targetIcons and import into thirdIcons -> suffix must NOT cascade/grow.
+		JsonObject reexportedConfig = CreateConfig(Action(firstKey), null, null, null);
+		PortableConfigBundle.Export(reexportedConfig.ToJsonString(), package2, targetIcons);
+		using (var txChain = PortableConfigBundle.PrepareImport(package2, thirdIcons))
+		{
+			string chainedKey = FindFirstIconKey(txChain.ConfigJson);
+			Assert(chainedKey == firstKey, "chained A->B->C import should keep bounded identical stem");
+			Assert(CountFiles(thirdIcons) == 1, "chained import should create exactly 1 file");
+			txChain.Commit();
+		}
+
+		// Re-importing package2 back into targetIcons must reuse the existing icon with 0 new files.
+		using (var txBack = PortableConfigBundle.PrepareImport(package2, targetIcons))
+		{
+			string backKey = FindFirstIconKey(txBack.ConfigJson);
+			Assert(backKey == firstKey, "re-import back to origin must reuse existing key");
+			Assert(CountFiles(targetIcons) == 1, "re-import back to origin must create 0 new files");
+			txBack.Commit();
+		}
+
+		// Two different keys with identical SVG bytes inside the same bundle deduplicate to 1 file.
+		string dupSrc = Path.Combine(_root, "dup-bundle-src");
+		string dupTarget = Path.Combine(_root, "dup-bundle-target");
+		string dupPkg = Path.Combine(_root, "dup-bundle.starpie-config");
+		Directory.CreateDirectory(dupSrc);
+		WriteSvg(Path.Combine(dupSrc, "same_one.svg"), "#555555");
+		WriteSvg(Path.Combine(dupSrc, "same_two.svg"), "#555555");
+		JsonObject dupConfig = CreateConfig(Action("custom:same_one"), Action("custom:same_two"), null, null);
+		PortableConfigBundle.Export(dupConfig.ToJsonString(), dupPkg, dupSrc);
+		using (var txDup = PortableConfigBundle.PrepareImport(dupPkg, dupTarget))
+		{
+			JsonNode dupRoot = JsonNode.Parse(txDup.ConfigJson)!;
+			string k1 = dupRoot["Profiles"]![0]!["Actions"]![0]!["IconKey"]!.GetValue<string>();
+			string k2 = dupRoot["Profiles"]![0]!["CenterAction"]!["IconKey"]!.GetValue<string>();
+			Assert(k1 == k2, "identical SVG assets in one bundle must remap to the same key");
+			Assert(CountFiles(dupTarget) == 1, "identical SVG assets in one bundle must write only 1 file");
+			txDup.Commit();
+		}
 	}
 
 	private static void RoundTrip()

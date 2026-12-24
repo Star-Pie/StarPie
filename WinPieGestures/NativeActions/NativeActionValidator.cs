@@ -42,7 +42,7 @@ internal static class NativeActionValidator
         return type switch
         {
             "Tile" => value is WindowTiler.RestoreParam or WindowTiler.CycleParam or WindowTiler.CycleBackParam || WindowTiler.IsValidLayout(value),
-            "System" => SlotViewModel.SystemPresets.ContainsKey(value) || LegacyActionMigration.IsQuickSearchPreset(value),
+            "System" => SystemActions.IsSupportedPreset(value) || LegacyActionMigration.IsQuickSearchPreset(value),
             "SwitchWindow" => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int slot) && slot is >= 1 and <= MaxSlot,
             "WindowOpacity" => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double opacity) &&
                 double.IsFinite(opacity) && opacity is >= WindowTiler.MinOpacityPercent and <= WindowTiler.MaxOpacityPercent,

@@ -304,7 +304,7 @@ public static class IconHelper
 				Key = "VolumeDown",
 				Category = "多媒体与系统",
 				DisplayName = "音量减小 (Volume Down)",
-				SvgData = "M3,9V15H7L12,20V4L7,9H3ZM14,8.83V15.17C15.14,14.6 16,13.4 16,12C16,10.6 15.14,9.4 14,8.83ZM14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.85 14,18.71V20.77C18.01,19.86 21,16.28 21,12Z"
+				SvgData = "M5,9V15H9L14,20V4L9,9H5ZM18.5,12C18.5,10.23 17.48,8.71 16,7.97V16.02C17.48,15.29 18.5,13.77 18.5,12Z"
 			},
 			new VectorIconItem
 			{
@@ -1790,7 +1790,15 @@ public static class IconHelper
 		try
 		{
 			string customIconsDirectory = GetCustomIconsDirectory();
-			string value = Path.GetExtension(sourceFilePath).ToLower();
+			string value = Path.GetExtension(sourceFilePath).ToLowerInvariant();
+			byte[] sourceBytes = File.ReadAllBytes(sourceFilePath);
+			string? existingPath = FindExistingIconByContentHash(customIconsDirectory, value, sourceBytes);
+			if (existingPath != null)
+			{
+				return GetCustomIcons().FirstOrDefault((CustomIconItem item) =>
+					string.Equals(item.FilePath, existingPath, StringComparison.OrdinalIgnoreCase));
+			}
+
 			string text = (string.IsNullOrWhiteSpace(customName) ? Path.GetFileNameWithoutExtension(sourceFilePath) : customName.Trim());
 			char[] invalidFileNameChars = Path.GetInvalidFileNameChars();
 			foreach (char oldChar in invalidFileNameChars)
@@ -1819,6 +1827,15 @@ public static class IconHelper
 		try
 		{
 			string customIconsDirectory = GetCustomIconsDirectory();
+			string trimmed = svgPathData.Trim();
+			byte[] contentBytes = Encoding.UTF8.GetBytes(trimmed);
+			string? existingPath = FindExistingIconByContentHash(customIconsDirectory, ".svg", contentBytes);
+			if (existingPath != null)
+			{
+				return GetCustomIcons().FirstOrDefault((CustomIconItem item) =>
+					string.Equals(item.FilePath, existingPath, StringComparison.OrdinalIgnoreCase));
+			}
+
 			string text = (string.IsNullOrWhiteSpace(iconName) ? "Vector" : iconName.Trim());
 			char[] invalidFileNameChars = Path.GetInvalidFileNameChars();
 			foreach (char oldChar in invalidFileNameChars)
@@ -1828,7 +1845,7 @@ public static class IconHelper
 			string path = $"{text}_{DateTime.Now:yyyyMMddHHmmss}.svg";
 			string targetPath = Path.Combine(customIconsDirectory, path);
 			ApplicationDataPaths.CheckPortableFile(targetPath);
-			File.WriteAllText(targetPath, svgPathData.Trim());
+			File.WriteAllText(targetPath, trimmed, new UTF8Encoding(false));
 			_cachedCustomIcons = null;
 			return GetCustomIcons().FirstOrDefault((CustomIconItem customIconItem) => customIconItem.FilePath == targetPath);
 		}
@@ -1836,6 +1853,68 @@ public static class IconHelper
 		{
 			return null;
 		}
+	}
+
+	private static string? FindExistingIconByContentHash(string directory, string extension, byte[] contentBytes)
+	{
+		if (!Directory.Exists(directory))
+		{
+			return null;
+		}
+		string targetHash = Convert.ToHexString(SHA256.HashData(contentBytes));
+		string? bestPath = null;
+		string? bestStem = null;
+		foreach (string file in Directory.EnumerateFiles(directory, "*" + extension, SearchOption.TopDirectoryOnly))
+		{
+			try
+			{
+				var info = new FileInfo(file);
+				if (info.Length > 16L * 1024L * 1024L)
+				{
+					continue;
+				}
+				if (extension == ".svg" && info.Length > SvgIconBatchImporter.MaxSvgFileBytes)
+				{
+					continue;
+				}
+				if (info.Length != contentBytes.LongLength)
+				{
+					if (extension != ".svg")
+					{
+						continue;
+					}
+					byte[] existingBytes = File.ReadAllBytes(file);
+					string existingTrimmed = Encoding.UTF8.GetString(existingBytes).Trim();
+					if (!string.Equals(
+						Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(existingTrimmed))),
+						targetHash,
+						StringComparison.OrdinalIgnoreCase))
+					{
+						continue;
+					}
+				}
+				else
+				{
+					string existingHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+					if (!string.Equals(existingHash, targetHash, StringComparison.OrdinalIgnoreCase))
+					{
+						continue;
+					}
+				}
+				string stem = Path.GetFileNameWithoutExtension(file);
+				if (bestStem == null ||
+					stem.Length < bestStem.Length ||
+					(stem.Length == bestStem.Length && string.Compare(stem, bestStem, StringComparison.OrdinalIgnoreCase) < 0))
+				{
+					bestStem = stem;
+					bestPath = file;
+				}
+			}
+			catch
+			{
+			}
+		}
+		return bestPath;
 	}
 
 	public static bool DeleteCustomIcon(string key)

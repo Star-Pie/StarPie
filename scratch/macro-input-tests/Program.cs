@@ -201,6 +201,75 @@ internal static class Program
             });
             Run("cancelled empty wheel does not clean up unrelated keys", () => CheckWheelCleanup("CancelGestureTracking", new object[] { "TestCancelled" }));
             Run("ending empty wheel does not clean up unrelated keys", () => CheckWheelCleanup("EndActiveGesture", new object[] { Type.Missing }));
+            Run("trigger Ctrl is suppressed before Shift+B without re-press", () =>
+            {
+                PhysicalKeys.Add(162);
+                InputActions.ExecuteHotkey("Shift+B", false, ModifierKeys.Control);
+                Exact((162, true), (160, false), (66, false), (66, true), (160, true));
+            });
+            Run("trigger Ctrl is borrowed when target hotkey also requires Ctrl", () =>
+            {
+                PhysicalKeys.Add(162);
+                InputActions.ExecuteHotkey("Ctrl+C", false, ModifierKeys.Control);
+                Exact((67, false), (67, true));
+            });
+            Run("trigger Ctrl is suppressed before Win+Shift+S screenshot", () =>
+            {
+                PhysicalKeys.Add(162);
+                InputActions.ExecuteHotkey("Win+Shift+S", false, ModifierKeys.Control);
+                Exact((162, true), (91, false), (160, false), (83, false), (83, true), (160, true), (91, true));
+            });
+            Run("trigger Alt emits menu mask key before releasing Alt", () =>
+            {
+                PhysicalKeys.Add(164);
+                InputActions.ExecuteHotkey("Shift+B", false, ModifierKeys.Alt);
+                Exact((0xE8, false), (0xE8, true), (164, true), (160, false), (66, false), (66, true), (160, true));
+            });
+            Run("trigger Ctrl is suppressed before Unicode text input", () =>
+            {
+                PhysicalKeys.Add(162);
+                InputActions.SendTextInput("A", ModifierKeys.Control);
+                Require(Events.Count == 3 && Events[0].Key == 162 && (Events[0].Flags & 2) != 0 &&
+                    Events[1].Key == 0 && (Events[1].Flags & 4) != 0 && Events[1].Scan == 65 &&
+                    Events[2].Key == 0 && (Events[2].Flags & 6) == 6 && Events[2].Scan == 65,
+                    "unexpected Ctrl-suppressed text sequence");
+            });
+            Run("non-modifier key tracking blocks mouse trigger and self-heals stale bits", () =>
+            {
+                var downKeys = new HashSet<int>();
+                KeyboardHook.ResetTrackedNonModifierKeysForTesting();
+                KeyboardHook.KeyStateOverride = vk => downKeys.Contains(vk) ? unchecked((short)0x8000) : (short)0;
+                try
+                {
+                    Require(!KeyboardHook.HasNonModifierKeyDown(), "fresh state must be clear");
+                    downKeys.Add(32); // Space
+                    KeyboardHook.TrackPhysicalNonModifierKey(32, true);
+                    Require(KeyboardHook.HasNonModifierKeyDown(), "held Space must block mouse trigger");
+                    downKeys.Remove(32);
+                    KeyboardHook.TrackPhysicalNonModifierKey(32, false);
+                    Require(!KeyboardHook.HasNonModifierKeyDown(), "released Space must unblock");
+
+                    // Missed WM_KEYUP self-healing
+                    KeyboardHook.TrackPhysicalNonModifierKey(32, true);
+                    Require(!KeyboardHook.HasNonModifierKeyDown(), "stale Space bit must self-heal when OS reports up");
+                    downKeys.Add(32);
+                    Require(!KeyboardHook.HasNonModifierKeyDown(), "healed Space bit must stay cleared until next KeyDown");
+
+                    // Modifiers and lock keys are not tracked as non-modifier blockers
+                    downKeys.Clear();
+                    downKeys.Add(162); // LCtrl
+                    downKeys.Add(160); // LShift
+                    downKeys.Add(20);  // CapsLock
+                    KeyboardHook.TrackPhysicalNonModifierKey(162, true);
+                    KeyboardHook.TrackPhysicalNonModifierKey(160, true);
+                    KeyboardHook.TrackPhysicalNonModifierKey(20, true);
+                    Require(!KeyboardHook.HasNonModifierKeyDown(), "modifiers and CapsLock must not block");
+                }
+                finally
+                {
+                    KeyboardHook.ResetTrackedNonModifierKeysForTesting();
+                }
+            });
         }
         finally { ActionExecutor.ResetTestSeams(); app.Shutdown(); }
         Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed; all senders fake; no product windows or hooks.");

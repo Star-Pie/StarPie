@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using System.Windows;
+using System.Windows.Input;
 
 namespace WinPieGestures;
 
@@ -56,19 +57,26 @@ internal readonly struct ActionEnvelope
 	public ActionExecutionContext? Context { get; }
 
 	public string? LaunchMonitor { get; }
+	public ModifierKeys TriggerModifiers { get; }
 
 	internal static ActionEnvelope Snapshot(ActionItem action, ActionExecutionContext? context, Point? point,
-		Func<Point?, string?>? lookupMonitor = null)
+		Func<Point?, string?>? lookupMonitor = null, ModifierKeys triggerModifiers = ModifierKeys.None)
 	{
 		var snapshot = action.Clone();
-		return new ActionEnvelope(snapshot, context, LaunchMonitorPlacement.Capture(snapshot, point, lookupMonitor));
+		return new ActionEnvelope(snapshot, context, LaunchMonitorPlacement.Capture(snapshot, point, lookupMonitor), triggerModifiers);
 	}
 
 	public ActionEnvelope(ActionItem action, ActionExecutionContext? context = null, string? launchMonitor = null)
+		: this(action, context, launchMonitor, ModifierKeys.None)
+	{
+	}
+
+	public ActionEnvelope(ActionItem action, ActionExecutionContext? context, string? launchMonitor, ModifierKeys triggerModifiers)
 	{
 		Action = action;
 		Context = context;
 		LaunchMonitor = launchMonitor;
+		TriggerModifiers = triggerModifiers;
 	}
 }
 
@@ -109,17 +117,23 @@ public static class ActionExecutor
 	}
 
 	public static void EnqueueAction(ActionItem action, ActionExecutionContext? context = null)
+		=> EnqueueAction(action, context, ModifierKeys.None);
+
+	internal static void EnqueueAction(ActionItem action, ActionExecutionContext? context, ModifierKeys triggerModifiers)
 	{
 		if (action != null)
-			s_actionChannel.Writer.TryWrite(ActionEnvelope.Snapshot(action, context, null));
+			s_actionChannel.Writer.TryWrite(ActionEnvelope.Snapshot(action, context, null, null, triggerModifiers));
 	}
 
 	internal static void EnqueueActionAtPoint(ActionItem action, Point? physicalPoint, ActionExecutionContext? context = null)
+		=> EnqueueActionAtPoint(action, physicalPoint, context, ModifierKeys.None);
+
+	internal static void EnqueueActionAtPoint(ActionItem action, Point? physicalPoint, ActionExecutionContext? context, ModifierKeys triggerModifiers)
 	{
 		if (action == null) return;
 		// A failed capture at release time must not bind to a later cursor position.
-		var envelope = physicalPoint.HasValue ? ActionEnvelope.Snapshot(action, context, physicalPoint)
-			: new ActionEnvelope(action.Clone(), context);
+		var envelope = physicalPoint.HasValue ? ActionEnvelope.Snapshot(action, context, physicalPoint, null, triggerModifiers)
+			: new ActionEnvelope(action.Clone(), context, null, triggerModifiers);
 		s_actionChannel.Writer.TryWrite(envelope);
 	}
 
@@ -226,7 +240,7 @@ public static class ActionExecutor
 			}
 			else
 			{
-				ExecuteCore(action, envelope.Context, envelope.LaunchMonitor);
+				ExecuteCore(action, envelope.Context, envelope.LaunchMonitor, envelope.TriggerModifiers);
 			}
 			return true;
 		}
@@ -246,10 +260,10 @@ public static class ActionExecutor
 
 	public static void Execute(ActionItem action)
 	{
-		ExecuteCore(action, null, LaunchMonitorPlacement.Capture(action, null));
+		ExecuteCore(action, null, LaunchMonitorPlacement.Capture(action, null), ModifierKeys.None);
 	}
 
-	private static void ExecuteCore(ActionItem action, ActionExecutionContext? context, string? monitor)
+	private static void ExecuteCore(ActionItem action, ActionExecutionContext? context, string? monitor, ModifierKeys triggerModifiers)
 	{
 		if (action == null || action.IsWheelPortal)
 		{
@@ -279,7 +293,7 @@ public static class ActionExecutor
 				return;
 			}
 
-			var result = NativeActionDispatcher.Dispatch(action, monitor, privateInput);
+			var result = NativeActionDispatcher.Dispatch(action, monitor, privateInput, triggerModifiers);
 			if (result == NativeActionResult.Completed) return;
 			if (privateInput) throw new InvalidOperationException(result.ToString());
 			ActionNotifications.Show(I18n.T("NativeActionFailed"), I18n.T(result == NativeActionResult.InvalidParameters

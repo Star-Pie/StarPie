@@ -437,7 +437,7 @@ public partial class GestureController : IDisposable
 		HideRadialUI();
 	}
 
-	private (int Sector, int SubSector, WheelProfile? Profile, RadialWindow? Window, bool IsEscaped, long PresentationVersion, PluginInteractionSession? Interaction, bool IsSubmenuLocked, WheelLayer? Layer, DeepRelease Deep) EndActiveGesture(Point? releasePoint = null)
+	private (int Sector, int SubSector, WheelProfile? Profile, RadialWindow? Window, bool IsEscaped, long PresentationVersion, PluginInteractionSession? Interaction, bool IsSubmenuLocked, WheelLayer? Layer, DeepRelease Deep, ModifierKeys TriggerModifiers) EndActiveGesture(Point? releasePoint = null)
 	{
 		lock (_uiUpdateSync)
 		{
@@ -448,7 +448,8 @@ public partial class GestureController : IDisposable
 			_submenuLock.Reset();
 			_suppressPrimaryOnRelease = false;
 			WheelProfile? endingProfile = _portalDepth > 1 ? _activeProfile : _activeActivation?.Profile ?? _activeProfile;
-			var result = (_selectedSectorIndex, _selectedSubSectorIndex, endingProfile, _radialWindow, _lastEscapedState, presentationVersion, _interactionSession, isSubmenuLocked, CaptureReleaseLayer(endingProfile), deep);
+			ModifierKeys triggerModifiers = _activeActivation?.Signature.Modifiers ?? (_activeTrigger != null ? ProfileTriggerRouter.GetModifiers(_activeTrigger) : ModifierKeys.None);
+			var result = (_selectedSectorIndex, _selectedSubSectorIndex, endingProfile, _radialWindow, _lastEscapedState, presentationVersion, _interactionSession, isSubmenuLocked, CaptureReleaseLayer(endingProfile), deep, triggerModifiers);
 			RequestPortalStop();
 			_activeActivation = null;
 			_activeTrigger = null;
@@ -637,7 +638,7 @@ public partial class GestureController : IDisposable
 	}
 	#endregion
 
-	private void EnqueueGestureAction(ActionItem targetAction, ActionExecutionContext? context, Point? triggerPoint)
+	private void EnqueueGestureAction(ActionItem targetAction, ActionExecutionContext? context, Point? triggerPoint, ModifierKeys triggerModifiers = ModifierKeys.None)
 	{
 		if (targetAction.IsWheelPortal) return;
 		// A queued panel must never rebind to whichever application happens to be foreground later.
@@ -653,9 +654,9 @@ public partial class GestureController : IDisposable
 			return;
 		}
 		if (targetAction.LaunchOnCursorMonitor && LaunchMonitorPlacement.IsSupportedAction(targetAction))
-			ActionExecutor.EnqueueActionAtPoint(targetAction, triggerPoint, context);
+			ActionExecutor.EnqueueActionAtPoint(targetAction, triggerPoint, context, triggerModifiers);
 		else
-			ActionExecutor.EnqueueAction(targetAction, context);
+			ActionExecutor.EnqueueAction(targetAction, context, triggerModifiers);
 	}
 
 	private void QueueHighlightUpdate(int sectorIndex, int subSectorIndex, bool isEscaped, bool showSubTier, long gestureVersion)
@@ -1973,7 +1974,7 @@ public partial class GestureController : IDisposable
 							() => !_disposed && (_mouseHook == null || !_mouseHook.IsPaused) && IsCurrentGesture(executionVersion));
 					}
 
-					EnqueueGestureAction(targetAction, execContext, releasePosition);
+					EnqueueGestureAction(targetAction, execContext, releasePosition, finalState.TriggerModifiers);
 				}
 				else
 				{
@@ -2372,7 +2373,7 @@ public partial class GestureController : IDisposable
 					if (targetAction.Type == "ActionPanel" && context == null && panelTarget != 0 && panelTargetPid != 0)
 						context = new ActionExecutionContext(panelTarget, panelTargetPid, "",
 							() => !_disposed && !_mouseHook.IsPaused && IsCurrentGesture(executionVersion));
-					EnqueueGestureAction(targetAction, context, triggerPoint);
+					EnqueueGestureAction(targetAction, context, triggerPoint, finalState.TriggerModifiers);
 				}
 				else
 				{

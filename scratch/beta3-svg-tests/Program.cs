@@ -51,6 +51,7 @@ internal static class Program
 			RunBarePathAndCancellation(root);
 			RunFolderImport(root);
 			RunMonochromeConversionMode(root);
+			RunContentDeduplicationAndBoundedNames(root);
 			Console.WriteLine($"RESULT passed={_passed} failed={_failed}");
 			return _failed == 0 ? 0 : 1;
 		}
@@ -569,6 +570,44 @@ internal static class Program
 		var result = SvgIconBatchImporter.ImportFolder(sourceDir, target, () => cacheCalls++);
 		Assert(result.SuccessCount == 2 && result.SkippedCount == 1, "folder import");
 		Assert(cacheCalls == 1, "folder cache once");
+	}
+
+	private static void RunContentDeduplicationAndBoundedNames(string root)
+	{
+		string sourceDir = NewDirectory(root, "dedup-src");
+		string svgPath = Write(sourceDir, "blender.svg", Svg("<path d=\"M1 1 L9 1 L9 9 Z\"/>"));
+		string target = NewDirectory(root, "dedup-target");
+
+		var first = SvgIconBatchImporter.ImportFiles(new[] { svgPath }, target, () => { });
+		Assert(first.SuccessCount == 1 && first.Items[0].TargetPath != null, "dedup first import");
+		string firstPath = first.Items[0].TargetPath!;
+		Assert(Directory.GetFiles(target, "*.svg").Length == 1, "dedup first file count");
+
+		// Re-importing identical SVG content reuses the existing canonical file.
+		var second = SvgIconBatchImporter.ImportFiles(new[] { svgPath }, target, () => { });
+		Assert(second.SuccessCount == 1 && string.Equals(second.Items[0].TargetPath, firstPath, StringComparison.OrdinalIgnoreCase), "dedup second import reuses existing path");
+		Assert(Directory.GetFiles(target, "*.svg").Length == 1, "dedup second import creates no duplicate");
+
+		// Cancelling a batch after hitting a reused existing file must NOT delete the pre-existing file.
+		string otherSvg = Write(sourceDir, "other.svg", Svg("<path d=\"M2 2 L8 8 L2 8 Z\"/>"));
+		using var cts = new CancellationTokenSource();
+		IEnumerable<string> CancelAfterReuse()
+		{
+			yield return svgPath;
+			cts.Cancel();
+			yield return otherSvg;
+		}
+		var cancelled = SvgIconBatchImporter.ImportFiles(CancelAfterReuse(), target, () => { }, cts.Token);
+		Assert(cancelled.Cancelled, "dedup cancel state");
+		Assert(File.Exists(firstPath), "dedup cancel must not delete pre-existing reused file");
+
+		// Importing a file whose name already carries a hash suffix does not accumulate stacked hashes.
+		string stemWithHash = Path.GetFileNameWithoutExtension(firstPath);
+		string renamedSource = Write(sourceDir, stemWithHash + ".svg", Svg("<path d=\"M3 3 L7 3 L7 7 Z\"/>"));
+		var third = SvgIconBatchImporter.ImportFiles(new[] { renamedSource }, target, () => { });
+		Assert(third.SuccessCount == 1 && third.Items[0].TargetPath != null, "dedup stripped hash import");
+		string thirdStem = Path.GetFileNameWithoutExtension(third.Items[0].TargetPath!);
+		Assert(thirdStem.Split('_').Length == 2, "dedup hash suffix must not stack: " + thirdStem);
 	}
 
 	private static void RunMonochromeConversionMode(string root)

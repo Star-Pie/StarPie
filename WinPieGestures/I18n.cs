@@ -1872,6 +1872,9 @@ public static string FormatKeyName(string? keyStr, uint vkCode = 0)
 		Add("SysCategory_Settings", "系统工具", "系統工具", "System Tools", "システムツール");
 		Add("SysPreset_Settings", "Windows 设置 (Settings / Win+I)", "Windows 設定 (Settings / Win+I)", "Windows Settings (Win+I)", "Windows 設定 (Win+I)");
 		Add("SysPresetName_Settings", "系统设置", "系統設定", "Settings", "Windows設定");
+		Add("SysCategory_ControlPanel", "系统工具", "系統工具", "System Tools", "システムツール");
+		Add("SysPreset_ControlPanel", "控制面板 (Control Panel / control.exe)", "控制台 (Control Panel / control.exe)", "Control Panel (control.exe)", "コントロールパネル (control.exe)");
+		Add("SysPresetName_ControlPanel", "控制面板", "控制台", "Control Panel", "コントロールパネル");
 		Add("SysCategory_Calculator", "系统工具", "系統工具", "System Tools", "システムツール");
 		Add("SysPreset_Calculator", "计算器 (Calculator / calc.exe)", "計算機 (Calculator / calc.exe)", "Calculator (calc.exe)", "電卓 (calc.exe)");
 		Add("SysPresetName_Calculator", "计算器", "計算機", "Calculator", "電卓");

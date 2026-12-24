@@ -119,6 +119,7 @@ public partial class ScreenSnipWindow : Window
 
 	private void Window_Loaded(object sender, RoutedEventArgs e)
 	{
+		Activate();
 		Focus();
 		CaptureMouse();
 		double w = Math.Max(1.0, ActualWidth);
@@ -132,6 +133,7 @@ public partial class ScreenSnipWindow : Window
 	{
 		if (e.Key == Key.Escape)
 		{
+			e.Handled = true;
 			ReleaseMouseCapture();
 			CleanupAndClose(null);
 		}
