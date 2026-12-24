@@ -133,6 +133,30 @@ internal static class Program
             Check(AppLogger.GetLogFolderPath() == Path.Combine(data, "logs"), "log root");
             Check(IconHelper.GetCustomIconsDirectory() == Path.Combine(data, "CustomIcons") && IconHelper.PersistentIconCacheFolder == Path.Combine(data, "IconCache"), "icon directories");
             Check(!Directory.Exists(roaming) && Directory.GetFileSystemEntries(Path.Combine(local, "StarPie")).Length == 1, "other user data roots remain untouched");
+
+            // Issue #273: Custom data path & ApplyDataLocationPreference (isolated dirs only).
+            string customExe = Directory.CreateDirectory(Path.Combine(sandbox, "custom-exe")).FullName;
+            string customTarget = Path.Combine(sandbox, "my-custom-data");
+            ApplicationDataPaths.ApplyDataLocationPreference("Custom", customTarget, copyCurrentData: true, customExe, data);
+            Check(File.Exists(Path.Combine(customTarget, "config.json")), "non-destructive copy wrote config.json to custom dir");
+            string? resolvedCustom = ApplicationDataPaths.ResolvePortableRoot(customExe, out bool isCustom);
+            Check(isCustom && string.Equals(resolvedCustom, Path.GetFullPath(customTarget), StringComparison.OrdinalIgnoreCase), "marker resolves absolute custom data path");
+            // Relative path support for USB drives.
+            File.WriteAllText(Path.Combine(customExe, ApplicationDataPaths.PortableMarker), @".\UsbData");
+            string? resolvedRel = ApplicationDataPaths.ResolvePortableRoot(customExe, out bool isRelCustom);
+            Check(isRelCustom && string.Equals(resolvedRel, Path.GetFullPath(Path.Combine(customExe, "UsbData")), StringComparison.OrdinalIgnoreCase), "marker resolves relative custom data path");
+            // Drive root must be rejected.
+            string driveRoot = Path.GetPathRoot(customExe)!;
+            File.WriteAllText(Path.Combine(customExe, ApplicationDataPaths.PortableMarker), driveRoot);
+            Refuses(() => ApplicationDataPaths.ResolvePortableRoot(customExe), "drive root rejected as custom data dir");
+            // Switching back to Default removes marker without deleting custom data.
+            ApplicationDataPaths.ApplyDataLocationPreference("Default", null, copyCurrentData: false, customExe, customTarget);
+            Check(!File.Exists(Path.Combine(customExe, ApplicationDataPaths.PortableMarker)) && Directory.Exists(customTarget), "switching to Default removes marker and keeps data");
+            // Switching to Portable creates empty marker and Data dir.
+            ApplicationDataPaths.ApplyDataLocationPreference("Portable", null, copyCurrentData: true, customExe, customTarget);
+            string portableRoot = ApplicationDataPaths.ResolvePortableRoot(customExe, out bool isPortableCustom)!;
+            Check(!isPortableCustom && string.Equals(portableRoot, Path.Combine(customExe, ApplicationDataPaths.PortableDataDirectory), StringComparison.OrdinalIgnoreCase), "Portable mode uses exe-adjacent Data folder");
+
             Console.WriteLine($"RESULT passed={_checks} failed=0");
             return 0;
         }

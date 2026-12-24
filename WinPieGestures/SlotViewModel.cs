@@ -547,6 +547,19 @@ public class SlotViewModel : INotifyPropertyChanged, IDisposable
 		}
 	}
 
+	public string PassSelectedFilesTitle => I18n.T("PassSelectedFilesTitle");
+
+	public bool PassSelectedFiles
+	{
+		get => Action.PassSelectedFiles;
+		set
+		{
+			if (Action.PassSelectedFiles == value) return;
+			Action.PassSelectedFiles = value;
+			OnPropertyChanged(nameof(PassSelectedFiles));
+		}
+	}
+
 	public string Arguments
 	{
 		get

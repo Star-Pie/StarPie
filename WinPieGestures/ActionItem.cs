@@ -33,6 +33,9 @@ public class ActionItem
 
 	public bool LaunchOnCursorMonitor { get; set; }
 
+	/// <summary>是否将当前文件资源管理器或桌面选中的文件作为命令行参数传给启动程序（类似右键“打开方式”）</summary>
+	public bool PassSelectedFiles { get; set; } = false;
+
 	/// <summary>独立排版模式覆盖："Inherit" (继承全局), "IconAndText", "IconOnly", "TextOnly"</summary>
 	public string? LayoutMode { get; set; } = "Inherit";
 
@@ -136,6 +139,7 @@ public class ActionItem
 			InheritAppIconPath = this.InheritAppIconPath,
 			RunAsStandardUser = this.RunAsStandardUser,
 			LaunchOnCursorMonitor = this.LaunchOnCursorMonitor,
+			PassSelectedFiles = this.PassSelectedFiles,
 			LayoutMode = this.LayoutMode,
 			CustomTextColor = this.CustomTextColor,
 			CustomFontFamily = this.CustomFontFamily,

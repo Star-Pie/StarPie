@@ -414,6 +414,10 @@ public partial class SettingsWindow : Window
 	private bool _isLoadingAutoStartState = false;
 	private bool _loadedAutoStartEnabled;
 	private bool _loadedAutoStartAsAdmin;
+	private bool _hasRestoredWindowBounds;
+	private bool _restoreMaximizedOnLoad;
+	private bool _windowBoundsDirty;
+	private bool _isRestoringWindowBounds;
 
 	private static int _lastSelectedTabIndex;
 
@@ -582,6 +586,10 @@ public partial class SettingsWindow : Window
 		catch
 		{
 		}
+		ApplySavedWindowBounds();
+		LocationChanged += SettingsWindow_BoundsChanged;
+		SizeChanged += SettingsWindow_BoundsChanged;
+		StateChanged += SettingsWindow_BoundsChanged;
 		double initialUiScale = NormalizeSettingsUiScale(ConfigManager.CurrentConfig?.SettingsUiScale ?? 1.0);
 		if (UiScaleSlider != null)
 		{
@@ -2427,8 +2435,10 @@ public partial class SettingsWindow : Window
 		}
 		StartInTrayTitle.Text = I18n.T("StartInTrayTitle");
 		StartInTrayHint.Text = I18n.T("StartInTrayHint");
-		DataLocationText.Text = I18n.TF("DataLocation", ApplicationDataPaths.Root);
+		DataLocationText.Text = I18n.TF("DataLocationWithMode", ApplicationDataPaths.DescribeCurrentMode(), ApplicationDataPaths.Root);
 		DataLocationText.ToolTip = I18n.T("PortableDataHint");
+		if (OpenDataLocationButton != null) OpenDataLocationButton.Content = I18n.T("DataLocationOpenBtn");
+		if (ChangeDataLocationButton != null) ChangeDataLocationButton.Content = I18n.T("DataLocationChangeBtn");
 		if (StartupTitleText != null)
 		{
 			StartupTitleText.Text = I18n.T("StartupTitle");
@@ -3402,7 +3412,12 @@ public partial class SettingsWindow : Window
 		if (FocusLaunchBrowseExeBtn != null) { FocusLaunchBrowseExeBtn.Content = I18n.T("FocusLaunchBrowseExeBtnText"); FocusLaunchBrowseExeBtn.ToolTip = I18n.T("FocusLaunchBrowseExeBtnToolTip"); }
 		if (FocusLaunchPlacementCheckBox != null) FocusLaunchPlacementCheckBox.Content = I18n.T("LaunchPlacementLabel");
 		if (FocusLaunchArgsLabel != null) FocusLaunchArgsLabel.Text = I18n.T("FocusLaunchArgsLabel");
-		if (FocusLaunchArgsTextBox != null) FocusLaunchArgsTextBox.ToolTip = I18n.T("FocusLaunchArgsToolTip");
+		if (FocusLaunchArgsTextBox != null) FocusLaunchArgsTextBox.ToolTip = I18n.T("ContextVarsToolTip");
+		if (FocusLaunchVarsHintText != null) FocusLaunchVarsHintText.Text = I18n.T("ContextVarsHint");
+		if (FocusLaunchPassSelectedFilesTitleText != null) FocusLaunchPassSelectedFilesTitleText.Text = I18n.T("PassSelectedFilesTitle");
+		if (FocusLaunchPassSelectedFilesSubtitleText != null) FocusLaunchPassSelectedFilesSubtitleText.Text = I18n.T("PassSelectedFilesHint");
+		if (FocusCommandTextBox != null) FocusCommandTextBox.ToolTip = I18n.T("ContextVarsToolTip");
+		if (FocusWebUrlTextBox != null) FocusWebUrlTextBox.ToolTip = I18n.T("ContextVarsToolTip");
 		if (FocusLaunchAsUserTitleText != null) FocusLaunchAsUserTitleText.Text = I18n.T("FocusLaunchAsUserTitle");
 		if (FocusLaunchAsUserSubtitleText != null) FocusLaunchAsUserSubtitleText.Text = I18n.T("FocusLaunchAsUserSubtitle");
 		if (FocusWebUrlTextBox != null) FocusWebUrlTextBox.ToolTip = I18n.T("FocusWebUrlToolTip");
@@ -3715,6 +3730,13 @@ public partial class SettingsWindow : Window
 		if (base.Visibility != Visibility.Visible)
 		{
 			Show();
+		}
+		if (_restoreMaximizedOnLoad)
+		{
+			_restoreMaximizedOnLoad = false;
+			_isRestoringWindowBounds = true;
+			try { base.WindowState = WindowState.Maximized; }
+			finally { _isRestoringWindowBounds = false; }
 		}
 		if (base.WindowState == WindowState.Minimized)
 		{
@@ -4176,8 +4198,85 @@ public partial class SettingsWindow : Window
 		}
 	}
 
+	private void ApplySavedWindowBounds()
+	{
+		if (_hasRestoredWindowBounds) return;
+		_hasRestoredWindowBounds = true;
+		var saved = SettingsWindowBoundsStore.TryLoad();
+		if (saved is not { } b) return;
+		_isRestoringWindowBounds = true;
+		try
+		{
+			Rect clamped = SettingsWindowBoundsStore.ClampToWorkAreas(
+				new Rect(b.Left, b.Top, b.Width, b.Height),
+				SettingsWindowBoundsStore.GetMonitorWorkAreasDip(),
+				MinWidth,
+				MinHeight);
+			WindowStartupLocation = WindowStartupLocation.Manual;
+			Left = clamped.Left;
+			Top = clamped.Top;
+			Width = clamped.Width;
+			Height = clamped.Height;
+			_restoreMaximizedOnLoad = b.IsMaximized;
+		}
+		catch
+		{
+		}
+		finally
+		{
+			_isRestoringWindowBounds = false;
+		}
+	}
+
+	private void SettingsWindow_BoundsChanged(object? sender, EventArgs e)
+	{
+		if (!_isUiInitialized || _isRestoringWindowBounds || !IsVisible) return;
+		_windowBoundsDirty = true;
+	}
+
+	private void PersistWindowBoundsIfDirty()
+	{
+		if (!_windowBoundsDirty) return;
+		_windowBoundsDirty = false;
+		try
+		{
+			Rect rect = WindowState == WindowState.Normal
+				? new Rect(Left, Top, Width, Height)
+				: RestoreBounds;
+			if (rect.IsEmpty || rect.Width <= 0 || rect.Height <= 0) return;
+			bool isMaximized = WindowState == WindowState.Maximized;
+			SettingsWindowBoundsStore.TrySave(new SettingsWindowBounds(rect.Left, rect.Top, rect.Width, rect.Height, isMaximized));
+		}
+		catch
+		{
+		}
+	}
+
+	private void OpenDataLocationButton_Click(object sender, RoutedEventArgs e)
+	{
+		try
+		{
+			Directory.CreateDirectory(ApplicationDataPaths.Root);
+			Process.Start(new ProcessStartInfo("explorer.exe", $"\"{ApplicationDataPaths.Root}\"") { UseShellExecute = true });
+		}
+		catch (Exception ex)
+		{
+			ActionNotifications.Show(I18n.T("DataLocationOpenBtn"), ex.Message);
+		}
+	}
+
+	private void ChangeDataLocationButton_Click(object sender, RoutedEventArgs e)
+	{
+		var dialog = new DataLocationDialog { Owner = this };
+		if (dialog.ShowDialog() == true && dialog.RequestRestart)
+		{
+			App.Restart(showSettingsWindow: true);
+		}
+	}
+
 	private void Window_Closing(object sender, CancelEventArgs e)
 	{
+		PersistWindowBoundsIfDirty();
 		if (SettingsSearchPanel?.Visibility == Visibility.Visible)
 			CloseSettingsSearch(restoreFocus: false);
 		ClearSettingsSearchReveal();
@@ -4498,8 +4597,51 @@ public partial class SettingsWindow : Window
 		int oldCount = profile.SectorCount;
 		var layer = profile.GetActiveLayer();
 		var beforeSnapshots = WheelLayer.CloneSectorCountSnapshots(layer.SectorCountSnapshots);
-		var next = WheelLayer.SwitchSectorCountWithSnapshots(
-			layer, profile.Actions, oldCount, sectorCount, MigrateActionsBetweenSectorCounts, out var mapping);
+		List<ActionItem> next;
+		Dictionary<int, int> mapping;
+		if (sectorCount < oldCount && IsVisible)
+		{
+			List<ActionItem>? existingSnap = null;
+			if (layer.SectorCountSnapshots != null &&
+				layer.SectorCountSnapshots.TryGetValue(sectorCount.ToString(System.Globalization.CultureInfo.InvariantCulture), out var snap) &&
+				snap != null && snap.Count == sectorCount)
+			{
+				existingSnap = snap;
+			}
+			string GetDir(int count, int idx) => count switch
+			{
+				4 when idx >= 0 && idx < Directions4.Length => Directions4[idx],
+				12 when idx >= 0 && idx < Directions12.Length => Directions12[idx],
+				8 when idx >= 0 && idx < Directions8.Length => Directions8[idx],
+				_ => $"#{idx + 1}"
+			};
+			var shrinkDialog = new SectorCountShrinkDialog(profile.Actions, oldCount, sectorCount, existingSnap, GetDir)
+			{
+				Owner = this
+			};
+			if (shrinkDialog.ShowDialog() != true)
+			{
+				_isUpdatingUi = true;
+				try { ApplySectorCountSelectionToUi(oldCount); }
+				finally { _isUpdatingUi = false; }
+				return false;
+			}
+			if (shrinkDialog.RestoreExistingSnapshot)
+			{
+				next = WheelLayer.SwitchSectorCountWithSnapshots(
+					layer, profile.Actions, oldCount, sectorCount, MigrateActionsBetweenSectorCounts, out mapping);
+			}
+			else
+			{
+				next = WheelLayer.SwitchSectorCountWithSelection(
+					layer, profile.Actions, oldCount, sectorCount, shrinkDialog.SelectedKeepIndices, out mapping);
+			}
+		}
+		else
+		{
+			next = WheelLayer.SwitchSectorCountWithSnapshots(
+				layer, profile.Actions, oldCount, sectorCount, MigrateActionsBetweenSectorCounts, out mapping);
+		}
 		var afterSnapshots = WheelLayer.CloneSectorCountSnapshots(layer.SectorCountSnapshots);
 		var address = new ActionAddress(profile.ProcessName, profile.ActiveLayerIndex, -1, null, GetProfileInstanceId(profile), layer);
 		var countEdit = new PrimaryCountEdit(
@@ -6494,6 +6636,7 @@ public partial class SettingsWindow : Window
 				}
 			}
 			if (FocusLaunchStandardUserCheckBox != null) FocusLaunchStandardUserCheckBox.IsChecked = displayItem.RunAsStandardUser;
+			if (FocusLaunchPassSelectedFilesCheckBox != null) FocusLaunchPassSelectedFilesCheckBox.IsChecked = displayItem.PassSelectedFiles;
 
 			bool canInherit = type != "Launch" && type != "App";
 			if (FocusInheritIconBorder != null)
@@ -9371,6 +9514,29 @@ public partial class SettingsWindow : Window
 			RecordFocusPropertyChange("EditActionProperty", coalesce: false);
 			ScheduleAutoSave();
 		}
+	}
+
+	private void FocusLaunchPassSelectedFilesCheckBox_Changed(object sender, RoutedEventArgs e)
+	{
+		if (_isUpdatingFocusUi) return;
+		ActionItem? item = GetCurrentFocusActionItem(ensureLocalForEdit: true);
+		if (item != null)
+		{
+			item.PassSelectedFiles = (FocusLaunchPassSelectedFilesCheckBox.IsChecked == true);
+			RecordFocusPropertyChange("EditActionProperty", coalesce: false);
+			ScheduleAutoSave();
+		}
+	}
+
+	private void FocusInsertContextVar_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is not Button { Tag: string token } || FocusLaunchArgsTextBox == null) return;
+		int caret = FocusLaunchArgsTextBox.CaretIndex;
+		string current = FocusLaunchArgsTextBox.Text ?? "";
+		string insert = (caret > 0 && !char.IsWhiteSpace(current[caret - 1]) ? " " : "") + token;
+		FocusLaunchArgsTextBox.Text = current.Insert(caret, insert);
+		FocusLaunchArgsTextBox.CaretIndex = Math.Min(FocusLaunchArgsTextBox.Text.Length, caret + insert.Length);
+		FocusLaunchArgsTextBox.Focus();
 	}
 
 	private void FocusPickInheritProgram_Click(object sender, RoutedEventArgs e)

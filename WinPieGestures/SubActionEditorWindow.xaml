@@ -209,8 +209,9 @@
                           <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="启动参数:" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
-                        <TextBox Grid.Column="1" Height="28" FontSize="11" VerticalContentAlignment="Center" ToolTip="启动命令行参数 (可选)" Text="{Binding Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox Grid.Column="1" Height="28" FontSize="11" VerticalContentAlignment="Center" ToolTip="%filepath% / %filepaths% / %folder% / %text% / %text_url%" Text="{Binding Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                       </Grid>
+                      <CheckBox Content="{Binding PassSelectedFilesTitle}" IsChecked="{Binding PassSelectedFiles, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
                       <CheckBox IsChecked="{Binding RunAsStandardUser, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                         <CheckBox.Style>
                           <Style TargetType="CheckBox" BasedOn="{StaticResource ToggleSwitchStyle}">

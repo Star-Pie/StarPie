@@ -677,9 +677,9 @@
           </Border>
 
           <!-- 底部版本与版权信息 (折叠态自动居中展示) -->
-          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.1.0-beta.1&#x0a;© 2026 StarPie">
+          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.1.0-beta.2&#x0a;© 2026 StarPie">
             <Border Name="SidebarVersionBadge" Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,3" HorizontalAlignment="Left" Margin="0,0,0,4">
-              <TextBlock Name="SidebarVersionText" Text="v2.1.0-beta.1" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+              <TextBlock Name="SidebarVersionText" Text="v2.1.0-beta.2" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
             </Border>
             <TextBlock Name="SidebarCopyrightText" Text="© 2026 StarPie" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
           </StackPanel>
@@ -3746,6 +3746,19 @@
                             <TextBlock x:Name="FocusLaunchArgsLabel" Text="启动参数:" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
                             <TextBox Name="FocusLaunchArgsTextBox" Grid.Column="1" Height="28" FontSize="11" ToolTip="启动命令行参数 (可选)" TextChanged="FocusLaunchArgsTextBox_TextChanged" />
                           </Grid>
+                          <WrapPanel Margin="0,4,0,2" VerticalAlignment="Center">
+                            <TextBlock x:Name="FocusLaunchVarsHintText" Text="支持变量（点击插入）：" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,4,2" />
+                            <Button Content="%filepath%" Tag="%filepath%" Style="{StaticResource ModernButtonStyle}" Height="20" Padding="5,0" Margin="0,0,4,2" FontSize="10" Click="FocusInsertContextVar_Click" />
+                            <Button Content="%filepaths%" Tag="%filepaths%" Style="{StaticResource ModernButtonStyle}" Height="20" Padding="5,0" Margin="0,0,4,2" FontSize="10" Click="FocusInsertContextVar_Click" />
+                            <Button Content="%folder%" Tag="%folder%" Style="{StaticResource ModernButtonStyle}" Height="20" Padding="5,0" Margin="0,0,4,2" FontSize="10" Click="FocusInsertContextVar_Click" />
+                            <Button Content="%text%" Tag="%text%" Style="{StaticResource ModernButtonStyle}" Height="20" Padding="5,0" Margin="0,0,4,2" FontSize="10" Click="FocusInsertContextVar_Click" />
+                          </WrapPanel>
+                          <CheckBox Name="FocusLaunchPassSelectedFilesCheckBox" Margin="0,4,0,2" Checked="FocusLaunchPassSelectedFilesCheckBox_Changed" Unchecked="FocusLaunchPassSelectedFilesCheckBox_Changed" Style="{StaticResource ToggleSwitchStyle}">
+                            <StackPanel Margin="6,0,0,0">
+                              <TextBlock x:Name="FocusLaunchPassSelectedFilesTitleText" Text="将当前选中的文件作为参数打开" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                              <TextBlock x:Name="FocusLaunchPassSelectedFilesSubtitleText" Text="在资源管理器或桌面选中文件后触发此动作，自动附加文件路径参数。" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                          </CheckBox>
                           <CheckBox Name="FocusLaunchStandardUserCheckBox" Margin="0,6,0,0" Checked="FocusLaunchStandardUserCheckBox_Changed" Unchecked="FocusLaunchStandardUserCheckBox_Changed">
                             <CheckBox.Style>
                               <Style TargetType="CheckBox" BasedOn="{StaticResource ToggleSwitchStyle}">
@@ -5067,6 +5080,10 @@
                       <TextBlock Name="StartInTrayTitle" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                       <TextBlock Name="StartInTrayHint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                       <TextBlock Name="DataLocationText" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                      <WrapPanel Margin="0,8,0,0">
+                        <Button Name="OpenDataLocationButton" Content="打开数据目录" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="10,0" Margin="0,0,8,4" FontSize="11.5" Click="OpenDataLocationButton_Click" />
+                        <Button Name="ChangeDataLocationButton" Content="修改数据路径 / 便携模式..." Style="{StaticResource ModernButtonStyle}" Height="28" Padding="10,0" Margin="0,0,0,4" FontSize="11.5" Click="ChangeDataLocationButton_Click" />
+                      </WrapPanel>
                     </StackPanel>
                     <CheckBox Name="StartInTrayCheckBox" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ToggleSwitchStyle}"
                               AutomationProperties.Name="{Binding Text, ElementName=StartInTrayTitle}" Click="StartInTrayCheckBox_Click" />
@@ -5254,7 +5271,7 @@
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="StarPie" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                       <Border Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Name="AboutVersionBadgeText" Text="v2.1.0-beta.1" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
+                        <TextBlock Name="AboutVersionBadgeText" Text="v2.1.0-beta.2" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                       </Border>
                     </StackPanel>
                     <TextBlock Name="Tab4_AppSloganText" Text="高质感、极速现代 Windows 鼠标轮盘笔势工具" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
@@ -5284,7 +5301,7 @@
                           <TextBlock Name="UpdateStatusBadgeText" Text="已是最新版本" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                         </Border>
                       </StackPanel>
-                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.1.0-beta.1 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.1.0-beta.2 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                       <Button Name="CheckUpdateNowBtn" Content="🔄 立即检查更新" Style="{StaticResource ModernButtonStyle}" Height="34" Padding="14,0" Margin="0,0,8,0" VerticalAlignment="Center" Click="CheckUpdateNowBtn_Click" />

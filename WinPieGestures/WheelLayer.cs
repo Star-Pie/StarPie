@@ -254,6 +254,99 @@ public class WheelLayer : INotifyPropertyChanged
 		return migrated;
 	}
 
+	internal static List<int> ComputeDefaultKeepIndicesForShrink(
+		List<ActionItem>? currentActions,
+		int oldSectorCount,
+		int newSectorCount)
+	{
+		oldSectorCount = NormalizeSupportedSectorCount(oldSectorCount);
+		newSectorCount = NormalizeSupportedSectorCount(newSectorCount);
+
+		bool IsConfigured(int idx)
+		{
+			if (currentActions == null || idx < 0 || idx >= currentActions.Count) return false;
+			ActionItem? a = currentActions[idx];
+			return a != null && (a.IsWheelPortal ||
+				!string.IsNullOrWhiteSpace(a.Parameter) ||
+				!string.IsNullOrWhiteSpace(a.InheritAppIconPath) ||
+				(a.InlineSubActions != null && a.InlineSubActions.Count > 0));
+		}
+
+		int PickPreferred(int idxA, int idxB)
+		{
+			if (IsConfigured(idxA)) return idxA;
+			if (IsConfigured(idxB)) return idxB;
+			return idxA;
+		}
+
+		if (oldSectorCount == 12 && newSectorCount == 8)
+		{
+			return new List<int> { 0, PickPreferred(1, 2), 3, PickPreferred(4, 5), 6, PickPreferred(7, 8), 9, PickPreferred(10, 11) };
+		}
+		if (oldSectorCount == 12 && newSectorCount == 4)
+		{
+			return new List<int> { 0, 3, 6, 9 };
+		}
+		if (oldSectorCount == 8 && newSectorCount == 4)
+		{
+			return new List<int> { 0, 2, 4, 6 };
+		}
+		return Enumerable.Range(0, Math.Min(oldSectorCount, newSectorCount)).ToList();
+	}
+
+	internal static List<ActionItem> SwitchSectorCountWithSelection(
+		WheelLayer layer,
+		List<ActionItem>? currentActions,
+		int oldSectorCount,
+		int newSectorCount,
+		IReadOnlyList<int> selectedKeepIndices,
+		out Dictionary<int, int> mapping)
+	{
+		oldSectorCount = NormalizeSupportedSectorCount(oldSectorCount);
+		newSectorCount = NormalizeSupportedSectorCount(newSectorCount);
+		if (selectedKeepIndices == null || selectedKeepIndices.Count != newSectorCount)
+		{
+			throw new ArgumentException($"Expected exactly {newSectorCount} selected sector indices.", nameof(selectedKeepIndices));
+		}
+
+		var sorted = selectedKeepIndices.OrderBy(i => i).ToList();
+		for (int i = 0; i < sorted.Count; i++)
+		{
+			if (sorted[i] < 0 || sorted[i] >= oldSectorCount || (i > 0 && sorted[i] == sorted[i - 1]))
+			{
+				throw new ArgumentException("Selected sector indices must be distinct and within range.", nameof(selectedKeepIndices));
+			}
+		}
+
+		var currentSnapshot = new List<ActionItem>(oldSectorCount);
+		for (int i = 0; i < oldSectorCount; i++)
+		{
+			ActionItem? item = currentActions != null && i < currentActions.Count ? currentActions[i] : null;
+			currentSnapshot.Add(item?.Clone() ?? new ActionItem
+			{
+				Type = "Hotkey",
+				Name = $"动作 {i + 1}",
+				Parameter = "",
+				SubActions = new List<ActionItem>()
+			});
+		}
+
+		var nextActions = new List<ActionItem>(newSectorCount);
+		mapping = new Dictionary<int, int>(newSectorCount);
+		for (int i = 0; i < sorted.Count; i++)
+		{
+			int oldIdx = sorted[i];
+			nextActions.Add(currentSnapshot[oldIdx].Clone());
+			mapping[oldIdx] = i;
+		}
+
+		layer.SectorCountSnapshots ??= new Dictionary<string, List<ActionItem>>(StringComparer.Ordinal);
+		layer.SectorCountSnapshots[oldSectorCount.ToString(CultureInfo.InvariantCulture)] = currentSnapshot;
+		layer.SectorCountSnapshots[newSectorCount.ToString(CultureInfo.InvariantCulture)] = nextActions.Select(a => a.Clone()).ToList();
+
+		return nextActions;
+	}
+
 	/// <summary>本层专属中心核心圆动作</summary>
 	public ActionItem? CenterAction { get; set; }
 

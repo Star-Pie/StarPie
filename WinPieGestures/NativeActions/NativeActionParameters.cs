@@ -36,6 +36,13 @@ internal static class NativeActionParameters
     internal static string Browser(ActionItem item) => Read(item, nameof(item.BrowserChoice), item.BrowserChoice) ?? "";
     internal static string BrowserPath(ActionItem item) => Read(item, nameof(item.BrowserPath), item.BrowserPath) ?? "";
 
+    internal static bool PassSelectedFiles(ActionItem item)
+    {
+        if (Read(item, nameof(item.PassSelectedFiles), null) is { } raw)
+            return bool.TryParse(raw, out bool enabled) && enabled;
+        return item.PassSelectedFiles;
+    }
+
     internal static bool TryGetMode(ActionItem item, string type, out ProcessLaunchMode mode)
     {
         mode = ProcessLaunchMode.Default;
