@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using StarPie.Plugin;
 
 namespace WinPieGestures;
@@ -12,6 +13,9 @@ internal static class NativeActionDispatcher
     internal static ExecutionProbe? ExecutionOverride { get; set; }
 
     internal static NativeActionResult Dispatch(ActionItem item, string? monitor, bool privateInput)
+        => Dispatch(item, monitor, privateInput, ModifierKeys.None);
+
+    internal static NativeActionResult Dispatch(ActionItem item, string? monitor, bool privateInput, ModifierKeys triggerModifiers)
     {
         string? type = NativeActionTypes.CanonicalType(item.Type);
         if (type == null) return NativeActionResult.InvalidParameters;
@@ -25,14 +29,14 @@ internal static class NativeActionDispatcher
 
         switch (type)
         {
-            case "Hotkey": InputActions.ExecuteHotkey(value, privateInput); break;
-            case "Text": InputActions.SendTextInput(value); break;
+            case "Hotkey": InputActions.ExecuteHotkey(value, privateInput, triggerModifiers); break;
+            case "Text": InputActions.SendTextInput(value, triggerModifiers); break;
             case "Launch": return Result(LaunchActions.ExecuteLaunchWithMode(value, NativeActionParameters.Arguments(item), mode, targetMonitor: monitor));
             case "Folder": LaunchActions.ExecuteFolder(value); break;
             case "WebUrl": LaunchActions.ExecuteWebUrl(value, NativeActionParameters.Browser(item), NativeActionParameters.BrowserPath(item), privateInput); break;
             case "Command": return Result(LaunchActions.ExecuteCommandWithMode(value, mode, NativeActionParameters.Terminal(item)));
             case "ShellTool": return Result(ShellActions.ExecuteShellToolWithMode(value, mode));
-            case "System": return Result(SystemActions.ExecuteSystem(value));
+            case "System": return Result(SystemActions.ExecuteSystem(value, triggerModifiers));
             case "Tile": WindowTiler.ExecuteTile(value); break;
             case "ToggleTopmost": WindowTiler.ToggleWindowTopmost(""); break;
             case "MoveMonitor": WindowTiler.MoveWindowToNextMonitor(); break;

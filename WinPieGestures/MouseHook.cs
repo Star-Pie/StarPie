@@ -476,22 +476,25 @@ public class MouseHook
 				string activeProc = targetAtPoint.MatchingProcessName;
 				if (flag && _activeMouseTriggerButton == null)
 				{
-					ProfileTriggerResolution resolution = ProfileTriggerRouter.TryResolveMouse(
-						activeProc,
-						text,
-						KeyboardHook.GetCurrentModifiers(),
-						out ProfileTriggerActivation? activation);
-					if (resolution == ProfileTriggerResolution.Match && activation != null)
+					if (!KeyboardHook.HasNonModifierKeyDown())
 					{
-						MouseEventArgs e4 = _triggerDownArgs;
-						e4.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
-						e4.TriggerActivation = activation;
-						OnTriggerButtonDown?.Invoke(this, e4);
-						if (e4.Handled)
+						ProfileTriggerResolution resolution = ProfileTriggerRouter.TryResolveMouse(
+							activeProc,
+							text,
+							KeyboardHook.GetCurrentModifiers(),
+							out ProfileTriggerActivation? activation);
+						if (resolution == ProfileTriggerResolution.Match && activation != null)
 						{
-							_activeMouseTriggerButton = text;
-							_activeMouseTriggerActivation = e4.TriggerActivation ?? activation;
-							return 1;
+							MouseEventArgs e4 = _triggerDownArgs;
+							e4.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
+							e4.TriggerActivation = activation;
+							OnTriggerButtonDown?.Invoke(this, e4);
+							if (e4.Handled)
+							{
+								_activeMouseTriggerButton = text;
+								_activeMouseTriggerActivation = e4.TriggerActivation ?? activation;
+								return 1;
+							}
 						}
 					}
 				}

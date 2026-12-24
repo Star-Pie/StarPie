@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace WinPieGestures;
 
@@ -338,10 +339,11 @@ public static class PortableConfigBundle
 		try
 		{
 			Directory.CreateDirectory(iconDirectory);
+			Dictionary<string, string> existingByContentHash = IndexExistingSvgAssetsBySha256(iconDirectory);
 			var replacements = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 			foreach (AssetPayload asset in package.Assets)
 			{
-				string newKey = CreateUniqueAsset(iconDirectory, asset.Key, asset.Data, createdFiles);
+				string newKey = ResolveOrCreateAsset(iconDirectory, asset.Key, asset.Data, existingByContentHash, createdFiles);
 				replacements.Add(asset.Key, newKey);
 			}
 
@@ -1565,17 +1567,88 @@ public static class PortableConfigBundle
 		}
 	}
 
-	private static string CreateUniqueAsset(string directory, string originalKey, byte[] data, List<string> createdFiles)
+	private static readonly Regex TrailingPortableSuffixRegex = new(
+		@"_portable_[0-9a-f]{8}(?:_[0-9a-f]{32}|[0-9a-f]{8})(?:_\d+)?$",
+		RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+	private static Dictionary<string, string> IndexExistingSvgAssetsBySha256(string directory)
 	{
+		var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		if (!Directory.Exists(directory))
+		{
+			return index;
+		}
+		foreach (string filePath in Directory.EnumerateFiles(directory, "*.svg", SearchOption.TopDirectoryOnly))
+		{
+			try
+			{
+				var info = new FileInfo(filePath);
+				if (info.Length > MaxAssetBytes)
+				{
+					continue;
+				}
+				byte[] bytes = ReadFileBounded(filePath, MaxAssetBytes, PortableConfigBundleReasonCodes.IconTooLarge);
+				string hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+				string stem = Path.GetFileNameWithoutExtension(filePath);
+				if (stem.Length == 0)
+				{
+					continue;
+				}
+				if (!index.TryGetValue(hash, out string? existingStem) ||
+					stem.Length < existingStem.Length ||
+					(stem.Length == existingStem.Length && string.Compare(stem, existingStem, StringComparison.OrdinalIgnoreCase) < 0))
+				{
+					index[hash] = stem;
+				}
+			}
+			catch
+			{
+				// Unreadable or oversized pre-existing icons are skipped from dedup reuse.
+			}
+		}
+		return index;
+	}
+
+	private static string StripTrailingPortableSuffixes(string stem)
+	{
+		string current = stem;
+		while (true)
+		{
+			string stripped = TrailingPortableSuffixRegex.Replace(current, string.Empty);
+			if (stripped.Length == 0 || stripped.Length == current.Length)
+			{
+				break;
+			}
+			current = stripped;
+		}
+		return current;
+	}
+
+	private static string ResolveOrCreateAsset(
+		string directory,
+		string originalKey,
+		byte[] data,
+		Dictionary<string, string> existingByContentHash,
+		List<string> createdFiles)
+	{
+		string contentHash = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+		if (existingByContentHash.TryGetValue(contentHash, out string? existingStem))
+		{
+			// Reuse pre-existing (or earlier-in-bundle) identical SVG without touching createdFiles
+			// so rollback never deletes pre-existing user icons.
+			return CustomPrefix + existingStem;
+		}
+
 		string originalStem = originalKey.StartsWith(CustomPrefix, StringComparison.OrdinalIgnoreCase)
 			? originalKey.Substring(CustomPrefix.Length)
 			: "icon";
-		string baseStem = SanitizeStem(originalStem);
-		string keyHash = Convert.ToHexString(
-			SHA256.HashData(Utf8WithoutBom.GetBytes(originalKey.ToUpperInvariant()))).ToLowerInvariant();
+		string baseStem = SanitizeStem(StripTrailingPortableSuffixes(originalStem));
+		string shortHash = contentHash.Substring(0, 16);
 		for (int attempt = 0; attempt < 10; attempt++)
 		{
-			string stem = baseStem + "_portable_" + keyHash.Substring(0, 8) + "_" + Guid.NewGuid().ToString("N");
+			string stem = attempt == 0
+				? baseStem + "_portable_" + shortHash
+				: baseStem + "_portable_" + shortHash + "_" + attempt.ToString(System.Globalization.CultureInfo.InvariantCulture);
 			string path = Path.Combine(directory, stem + ".svg");
 			bool created = false;
 			try
@@ -1587,6 +1660,7 @@ public static class PortableConfigBundle
 					file.Flush(true);
 				}
 				createdFiles.Add(path);
+				existingByContentHash[contentHash] = stem;
 				return CustomPrefix + stem;
 			}
 			catch (IOException) when (File.Exists(path))
@@ -1595,7 +1669,7 @@ public static class PortableConfigBundle
 				{
 					TryDeleteFile(path);
 				}
-				// Retry with a new unique stem without touching the existing icon.
+				// Retry with a bounded collision suffix without overwriting existing icons.
 			}
 			catch
 			{

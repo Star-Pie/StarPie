@@ -247,6 +247,52 @@ try
 finally { PluginHost.NotificationSink = null; }
 var screenshot = new ActionItem { Type = "System", Parameter = "Screenshot" };
 Check(NativeActionValidator.IsValid(screenshot), "system screenshot preset remains native");
+// Issue #270: ControlPanel preset, case-insensitive/legacy aliases, and invalid preset rejection.
+foreach (string cpParam in new[] { "ControlPanel", "controlpanel", "控制面板" })
+{
+    var cpItem = new ActionItem { Type = "System", Parameter = cpParam };
+    Check(NativeActionValidator.IsValid(cpItem), $"ControlPanel valid: {cpParam}");
+}
+Check(SlotViewModel.SystemPresetList.Any(p => p.Key == "ControlPanel"), "ControlPanel in SystemPresetList");
+Check(NativeActionDispatcher.Dispatch(new ActionItem { Type = "System", Parameter = "NotARealSystemPreset" }, null, false) == NativeActionResult.InvalidParameters,
+    "unknown system preset rejected");
+NativeActionDispatcher.ExecutionOverride = (type, parameter, _, _, _) => type == "System" && parameter == "ControlPanel";
+try
+{
+    Check(NativeActionDispatcher.Dispatch(new ActionItem { Type = "System", Parameter = "ControlPanel" }, null, false) == NativeActionResult.Completed,
+        "ControlPanel dispatches cleanly through ExecutionOverride");
+}
+finally { NativeActionDispatcher.ExecutionOverride = null; }
+foreach (string lang in new[] { "zh-CN", "zh-TW", "en", "ja" })
+{
+    I18n.SetLanguage(lang);
+    var cpPreset = SlotViewModel.SystemPresetList.Single(p => p.Key == "ControlPanel");
+    Check(!string.IsNullOrWhiteSpace(cpPreset.Category) && !cpPreset.Category.StartsWith("SysCategory_", StringComparison.Ordinal), $"ControlPanel category localized ({lang})");
+    Check(!string.IsNullOrWhiteSpace(cpPreset.DisplayName) && !cpPreset.DisplayName.StartsWith("SysPreset_", StringComparison.Ordinal), $"ControlPanel display localized ({lang})");
+    Check(!string.IsNullOrWhiteSpace(cpPreset.DefaultName) && !cpPreset.DefaultName.StartsWith("SysPresetName_", StringComparison.Ordinal), $"ControlPanel default name localized ({lang})");
+}
+I18n.SetLanguage("zh-CN");
+// Issue #284: Built-in vector icons parse cleanly and VolumeDown is distinct from VolumeUp.
+var builtIns = IconHelper.VectorIconList;
+var volUp = builtIns.Single(i => i.Key == "VolumeUp");
+var volDown = builtIns.Single(i => i.Key == "VolumeDown");
+Check(!string.Equals(volUp.SvgData, volDown.SvgData, StringComparison.Ordinal), "VolumeDown distinct from VolumeUp");
+foreach (var icon in builtIns)
+{
+    if (string.IsNullOrWhiteSpace(icon.SvgData)) continue;
+    var geom = System.Windows.Media.Geometry.Parse(icon.SvgData);
+    Check(!geom.Bounds.IsEmpty && double.IsFinite(geom.Bounds.Width) && double.IsFinite(geom.Bounds.Height), $"Built-in icon valid: {icon.Key}");
+}
+Check(System.Windows.Media.Geometry.Parse(volDown.SvgData).Bounds is { Left: >= 0, Top: >= 0, Right: <= 24, Bottom: <= 24 }, "VolumeDown bounds within 24x24");
+// Issue #283: IconHelper.ImportCustomSvgData deduplicates identical SVG path data (only inside isolated fixture root).
+string isolatedIconsDir = Path.GetFullPath(IconHelper.GetCustomIconsDirectory());
+if (isolatedIconsDir.StartsWith(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase))
+{
+    var svg1 = IconHelper.ImportCustomSvgData("M2,2 L22,2 L12,22 Z", "DedupTri");
+    var svg2 = IconHelper.ImportCustomSvgData("M2,2 L22,2 L12,22 Z", "DedupTriAgain");
+    Check(svg1 != null && svg2 != null && string.Equals(svg1.Key, svg2.Key, StringComparison.OrdinalIgnoreCase), "ImportCustomSvgData deduplicates identical SVG content");
+    Check(Directory.GetFiles(isolatedIconsDir, "*.svg").Length == 1, "ImportCustomSvgData writes only 1 file for duplicate content");
+}
 var capture = new PluginImageCaptureService("fixture", PluginCapability.None);
 try { capture.SelectRegionAsync(default).GetAwaiter().GetResult(); throw new Exception("capture gate missing"); }
 catch (PluginCapabilityDeniedException e) { Check(e.Capability == PluginCapability.ScreenCapture, "shared image gate precedes selector"); }

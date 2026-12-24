@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Windows.Input;
 
 namespace WinPieGestures;
 
@@ -228,7 +229,75 @@ internal static class InputActions
 		};
 	}
 
-	private static void ExecuteSingleStep(HotkeyStep step, bool privateInput = false)
+	private const ushort VK_MENU_MASK = 0xE8;
+
+	private static bool ContainsModifierFamily(IReadOnlyCollection<ushort>? requiredModifiers, ushort mainKey, ushort generic, ushort left, ushort right)
+	{
+		if (mainKey == generic || mainKey == left || mainKey == right) return true;
+		if (requiredModifiers == null) return false;
+		foreach (ushort mod in requiredModifiers)
+		{
+			if (mod == generic || mod == left || mod == right) return true;
+		}
+		return false;
+	}
+
+	private static void CollectHeldModifierKeys(List<ushort> target, ushort generic, ushort left, ushort right)
+	{
+		bool leftDown = (GetAsyncKeyState(left) & 0x8000) != 0;
+		bool rightDown = (GetAsyncKeyState(right) & 0x8000) != 0;
+		if (leftDown) target.Add(left);
+		if (rightDown) target.Add(right);
+		if (!leftDown && !rightDown && generic != 0 && (GetAsyncKeyState(generic) & 0x8000) != 0)
+		{
+			target.Add(left);
+		}
+	}
+
+	private static void SuppressHeldTriggerModifiers(ModifierKeys triggerModifiers, IReadOnlyCollection<ushort>? requiredModifiers, ushort mainKey)
+	{
+		if (triggerModifiers == ModifierKeys.None)
+		{
+			return;
+		}
+		var toRelease = new List<ushort>(4);
+		if (triggerModifiers.HasFlag(ModifierKeys.Control) && !ContainsModifierFamily(requiredModifiers, mainKey, 17, 162, 163))
+		{
+			CollectHeldModifierKeys(toRelease, 17, 162, 163);
+		}
+		if (triggerModifiers.HasFlag(ModifierKeys.Shift) && !ContainsModifierFamily(requiredModifiers, mainKey, 16, 160, 161))
+		{
+			CollectHeldModifierKeys(toRelease, 16, 160, 161);
+		}
+		if (triggerModifiers.HasFlag(ModifierKeys.Alt) && !ContainsModifierFamily(requiredModifiers, mainKey, 18, 164, 165))
+		{
+			CollectHeldModifierKeys(toRelease, 18, 164, 165);
+		}
+		if (triggerModifiers.HasFlag(ModifierKeys.Windows) && !ContainsModifierFamily(requiredModifiers, mainKey, 0, 91, 92))
+		{
+			CollectHeldModifierKeys(toRelease, 0, 91, 92);
+		}
+		if (toRelease.Count == 0)
+		{
+			return;
+		}
+
+		bool needsMenuMask = toRelease.Any(vk => vk is 164 or 165 or 91 or 92);
+		var inputs = new List<INPUT>(toRelease.Count + (needsMenuMask ? 2 : 0));
+		if (needsMenuMask)
+		{
+			inputs.Add(CreateKeyInput(VK_MENU_MASK, down: true));
+			inputs.Add(CreateKeyInput(VK_MENU_MASK, down: false));
+		}
+		foreach (ushort vk in toRelease)
+		{
+			inputs.Add(CreateKeyInput(vk, down: false));
+		}
+		SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+		System.Threading.Thread.Sleep(10);
+	}
+
+	private static void ExecuteSingleStep(HotkeyStep step, bool privateInput = false, ModifierKeys triggerModifiers = ModifierKeys.None)
 	{
 		// Ownership is local to this synchronous step. Wheel teardown and later steps
 		// must never emit releases for a successfully completed input operation.
@@ -246,6 +315,7 @@ internal static class InputActions
 		}
 		try
 		{
+			SuppressHeldTriggerModifiers(triggerModifiers, step.Modifiers, step.MainKey);
 			var modifiers = new List<ushort>();
 			var borrowed = new List<ushort>();
 			foreach (ushort key in step.Modifiers)
@@ -297,14 +367,16 @@ internal static class InputActions
 		}
 	}
 
-	internal static void ExecuteHotkey(string hotkeyString) => ExecuteHotkey(hotkeyString, false);
+	internal static void ExecuteHotkey(string hotkeyString) => ExecuteHotkey(hotkeyString, false, ModifierKeys.None);
 
-	internal static void ExecuteHotkey(string hotkeyString, bool privateInput)
+	internal static void ExecuteHotkey(string hotkeyString, bool privateInput) => ExecuteHotkey(hotkeyString, privateInput, ModifierKeys.None);
+
+	internal static void ExecuteHotkey(string hotkeyString, bool privateInput, ModifierKeys triggerModifiers)
 	{
-		lock (s_keyboardInputGate) ExecuteHotkeyCore(hotkeyString, privateInput);
+		lock (s_keyboardInputGate) ExecuteHotkeyCore(hotkeyString, privateInput, triggerModifiers);
 	}
 
-	private static void ExecuteHotkeyCore(string hotkeyString, bool privateInput)
+	private static void ExecuteHotkeyCore(string hotkeyString, bool privateInput, ModifierKeys triggerModifiers)
 	{
 		if (string.IsNullOrWhiteSpace(hotkeyString))
 		{
@@ -331,7 +403,7 @@ internal static class InputActions
 					ushort vk = MapKeyStringToVk(c.ToString());
 					if (vk != 0)
 					{
-						ExecuteSingleStep(new HotkeyStep { MainKey = vk }, privateInput);
+						ExecuteSingleStep(new HotkeyStep { MainKey = vk }, privateInput, triggerModifiers);
 						System.Threading.Thread.Sleep(25);
 					}
 				}
@@ -349,7 +421,7 @@ internal static class InputActions
 			for (int s = 0; s < hotkeyDetails.Steps.Count; s++)
 			{
 				HotkeyStep step = hotkeyDetails.Steps[s];
-				ExecuteSingleStep(step, privateInput);
+				ExecuteSingleStep(step, privateInput, triggerModifiers);
 				if (s < hotkeyDetails.Steps.Count - 1)
 				{
 					int stepDelay = (step.Modifiers.Contains(164) && step.MainKey == 0) ? 35 : 25;
@@ -365,7 +437,7 @@ internal static class InputActions
 			if (!privateInput) AppLogger.LogInfo($"Executing Key Sequence: [{string.Join(" -> ", hotkeyDetails.SequenceKeys)}]");
 			foreach (ushort vk in hotkeyDetails.SequenceKeys)
 			{
-				ExecuteSingleStep(new HotkeyStep { MainKey = vk }, privateInput);
+				ExecuteSingleStep(new HotkeyStep { MainKey = vk }, privateInput, triggerModifiers);
 				System.Threading.Thread.Sleep(25);
 			}
 			return;
@@ -383,13 +455,16 @@ internal static class InputActions
 		System.Threading.Thread.Sleep(10);
 		HotkeyStep single = hotkeyDetails.Steps.FirstOrDefault() ?? new HotkeyStep { MainKey = hotkeyDetails.MainKey };
 		if (single.Modifiers.Count == 0) single.Modifiers.AddRange(hotkeyDetails.Modifiers);
-		ExecuteSingleStep(single, privateInput);
+		ExecuteSingleStep(single, privateInput, triggerModifiers);
 	}
 
-	internal static void SimulateSingleKey(ushort vk)
+	internal static void SimulateSingleKey(ushort vk) => SimulateSingleKey(vk, ModifierKeys.None);
+
+	internal static void SimulateSingleKey(ushort vk, ModifierKeys triggerModifiers)
 	{
 		lock (s_keyboardInputGate)
 		{
+			SuppressHeldTriggerModifiers(triggerModifiers, null, vk);
 			INPUT[] pInputs = new INPUT[2]
 			{
 				CreateKeyInput(vk, down: true),
@@ -399,14 +474,17 @@ internal static class InputActions
 		}
 	}
 
-	public static void SendTextInput(string text)
+	public static void SendTextInput(string text) => SendTextInput(text, ModifierKeys.None);
+
+	internal static void SendTextInput(string text, ModifierKeys triggerModifiers)
 	{
-		lock (s_keyboardInputGate) SendTextInputCore(text);
+		lock (s_keyboardInputGate) SendTextInputCore(text, triggerModifiers);
 	}
 
-	private static void SendTextInputCore(string text)
+	private static void SendTextInputCore(string text, ModifierKeys triggerModifiers)
 	{
 		if (string.IsNullOrEmpty(text)) return;
+		SuppressHeldTriggerModifiers(triggerModifiers, null, 0);
 		List<INPUT> inputs = new List<INPUT>();
 		foreach (char c in text)
 		{

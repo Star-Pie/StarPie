@@ -231,6 +231,7 @@ public static class SvgIconBatchImporter
 		var items = new List<SvgIconBatchItemResult>();
 		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		var created = new List<string>();
+		Dictionary<string, string> existingByContentHash = IndexExistingCanonicalSvgs(target);
 
 		try
 		{
@@ -280,6 +281,7 @@ public static class SvgIconBatchImporter
 					fullPath,
 					Path.GetFileNameWithoutExtension(fullPath),
 					validation.PathData,
+					existingByContentHash,
 					created,
 					out string? targetPath,
 					out string reasonCode))
@@ -372,6 +374,7 @@ public static class SvgIconBatchImporter
 		}
 
 		var created = new List<string>();
+		Dictionary<string, string> existingByContentHash = IndexExistingCanonicalSvgs(target);
 		try
 		{
 			cancellationToken.ThrowIfCancellationRequested();
@@ -380,6 +383,7 @@ public static class SvgIconBatchImporter
 				null,
 				iconName ?? "Vector",
 				validation.PathData,
+				existingByContentHash,
 				created,
 				out string? targetPath,
 				out string reasonCode))
@@ -2417,23 +2421,90 @@ public static class SvgIconBatchImporter
 		}
 	}
 
+	private static readonly Regex TrailingHashSuffixRegex = new(
+		@"_[0-9A-Fa-f]{16}(?:_[0-9A-Fa-f]{32}|_\d+)?$",
+		RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+	private static Dictionary<string, string> IndexExistingCanonicalSvgs(string targetDirectory)
+	{
+		var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		if (!Directory.Exists(targetDirectory))
+		{
+			return index;
+		}
+		foreach (string filePath in Directory.EnumerateFiles(targetDirectory, "*.svg", SearchOption.TopDirectoryOnly))
+		{
+			try
+			{
+				var info = new FileInfo(filePath);
+				if (info.Length > MaxSvgFileBytes)
+				{
+					continue;
+				}
+				byte[] bytes = File.ReadAllBytes(filePath);
+				string hash = Convert.ToHexString(SHA256.HashData(bytes));
+				string stem = Path.GetFileNameWithoutExtension(filePath);
+				if (!index.TryGetValue(hash, out string? existingPath))
+				{
+					index[hash] = filePath;
+					continue;
+				}
+				string existingStem = Path.GetFileNameWithoutExtension(existingPath);
+				if (stem.Length < existingStem.Length ||
+					(stem.Length == existingStem.Length && string.Compare(stem, existingStem, StringComparison.OrdinalIgnoreCase) < 0))
+				{
+					index[hash] = filePath;
+				}
+			}
+			catch
+			{
+			}
+		}
+		return index;
+	}
+
+	private static string StripTrailingHashSuffixes(string displayName)
+	{
+		string current = displayName;
+		while (true)
+		{
+			string stripped = TrailingHashSuffixRegex.Replace(current, string.Empty);
+			if (stripped.Length == 0 || stripped.Length == current.Length)
+			{
+				break;
+			}
+			current = stripped;
+		}
+		return current;
+	}
+
 	private static bool TryWriteCanonicalPath(
 		string targetDirectory,
 		string? sourceFullPath,
 		string displayName,
 		string pathData,
+		Dictionary<string, string> existingByContentHash,
 		List<string> createdPaths,
 		out string? targetPath,
 		out string reasonCode)
 	{
-		string safeName = SanitizeFileName(displayName);
-		string sourceKey = sourceFullPath ?? ("bare:" + displayName);
-		string hash = Convert.ToHexString(
-			SHA256.HashData(Encoding.UTF8.GetBytes(sourceKey + "\n" + pathData)));
-
-		for (int attempt = 0; attempt < 5; attempt++)
+		byte[] pathBytes = Utf8WithoutBom.GetBytes(pathData);
+		string contentHash = Convert.ToHexString(SHA256.HashData(pathBytes));
+		if (existingByContentHash.TryGetValue(contentHash, out string? existingPath) && File.Exists(existingPath))
 		{
-			string fileName = $"{safeName}_{hash[..16]}_{Guid.NewGuid():N}.svg";
+			targetPath = existingPath;
+			reasonCode = SvgIconReasonCodes.Success;
+			return true;
+		}
+
+		string safeName = SanitizeFileName(StripTrailingHashSuffixes(displayName));
+		string shortHash = contentHash[..16];
+
+		for (int attempt = 0; attempt < 10; attempt++)
+		{
+			string fileName = attempt == 0
+				? $"{safeName}_{shortHash}.svg"
+				: $"{safeName}_{shortHash}_{attempt.ToString(CultureInfo.InvariantCulture)}.svg";
 			string candidate = Path.Combine(targetDirectory, fileName);
 			string candidateFull;
 			try
@@ -2461,18 +2532,18 @@ public static class SvgIconBatchImporter
 				using (var stream = new FileStream(candidateFull, FileMode.CreateNew, FileAccess.Write, FileShare.None))
 				{
 					created = true;
-					using var writer = new StreamWriter(stream, Utf8WithoutBom, 4096, leaveOpen: true);
-					writer.Write(pathData);
-					writer.Flush();
+					stream.Write(pathBytes, 0, pathBytes.Length);
+					stream.Flush();
 				}
 				createdPaths.Add(candidateFull);
+				existingByContentHash[contentHash] = candidateFull;
 				targetPath = candidateFull;
 				reasonCode = SvgIconReasonCodes.Success;
 				return true;
 			}
 			catch (IOException) when (File.Exists(candidateFull))
 			{
-				// Retry with a fresh name without touching the existing file.
+				// Retry with a bounded collision suffix without touching the existing file.
 				if (created)
 				{
 					TryDelete(candidateFull);

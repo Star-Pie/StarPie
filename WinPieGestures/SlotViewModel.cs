@@ -149,6 +149,14 @@ public class SlotViewModel : INotifyPropertyChanged, IDisposable
 		},
 		new SystemPresetItem
 		{
+			Key = "ControlPanel",
+			Category = "系统工具",
+			DisplayName = "控制面板 (Control Panel / control.exe)",
+			DefaultName = "控制面板",
+			DefaultIconKey = "Settings"
+		},
+		new SystemPresetItem
+		{
 			Key = "Calculator",
 			Category = "系统工具",
 			DisplayName = "计算器 (Calculator / calc.exe)",

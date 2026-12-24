@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Input;
@@ -215,6 +216,107 @@ public class KeyboardHook : IDisposable
 		       vkCode == 91 || vkCode == 92;
 	}
 
+	private static long _downNonModifierMask0;
+	private static long _downNonModifierMask1;
+	private static long _downNonModifierMask2;
+	private static long _downNonModifierMask3;
+
+	internal static Func<int, short>? KeyStateOverride { get; set; }
+
+	private static short QueryAsyncKeyState(int nVirtKey) =>
+		KeyStateOverride?.Invoke(nVirtKey) ?? GetAsyncKeyState(nVirtKey);
+
+	private static bool IsTrackedNonModifierVk(uint vkCode)
+	{
+		if (vkCode == 0 || vkCode >= 256 || vkCode <= 6)
+		{
+			return false;
+		}
+		if (IsModifierVk(vkCode))
+		{
+			return false;
+		}
+		return vkCode != 20 && vkCode != 144 && vkCode != 145 &&
+		       vkCode != 229 && vkCode != 231 && vkCode != 255;
+	}
+
+	internal static void TrackPhysicalNonModifierKey(uint vkCode, bool isDown)
+	{
+		if (!IsTrackedNonModifierVk(vkCode))
+		{
+			return;
+		}
+		long bit = 1L << (int)(vkCode & 63);
+		switch (vkCode >> 6)
+		{
+		case 0:
+			if (isDown) Interlocked.Or(ref _downNonModifierMask0, bit);
+			else Interlocked.And(ref _downNonModifierMask0, ~bit);
+			break;
+		case 1:
+			if (isDown) Interlocked.Or(ref _downNonModifierMask1, bit);
+			else Interlocked.And(ref _downNonModifierMask1, ~bit);
+			break;
+		case 2:
+			if (isDown) Interlocked.Or(ref _downNonModifierMask2, bit);
+			else Interlocked.And(ref _downNonModifierMask2, ~bit);
+			break;
+		case 3:
+			if (isDown) Interlocked.Or(ref _downNonModifierMask3, bit);
+			else Interlocked.And(ref _downNonModifierMask3, ~bit);
+			break;
+		}
+	}
+
+	private static void ClearTrackedNonModifierKeys()
+	{
+		Interlocked.Exchange(ref _downNonModifierMask0, 0);
+		Interlocked.Exchange(ref _downNonModifierMask1, 0);
+		Interlocked.Exchange(ref _downNonModifierMask2, 0);
+		Interlocked.Exchange(ref _downNonModifierMask3, 0);
+	}
+
+	internal static void ResetTrackedNonModifierKeysForTesting()
+	{
+		ClearTrackedNonModifierKeys();
+		KeyStateOverride = null;
+	}
+
+	public static bool HasNonModifierKeyDown()
+	{
+		long m0 = Volatile.Read(ref _downNonModifierMask0);
+		long m1 = Volatile.Read(ref _downNonModifierMask1);
+		long m2 = Volatile.Read(ref _downNonModifierMask2);
+		long m3 = Volatile.Read(ref _downNonModifierMask3);
+		if ((m0 | m1 | m2 | m3) == 0)
+		{
+			return false;
+		}
+		return CheckMaskWord(ref _downNonModifierMask0, m0, 0) ||
+		       CheckMaskWord(ref _downNonModifierMask1, m1, 64) ||
+		       CheckMaskWord(ref _downNonModifierMask2, m2, 128) ||
+		       CheckMaskWord(ref _downNonModifierMask3, m3, 192);
+	}
+
+	private static bool CheckMaskWord(ref long maskField, long snapshot, int baseVk)
+	{
+		ulong remaining = (ulong)snapshot;
+		while (remaining != 0)
+		{
+			int bitIndex = BitOperations.TrailingZeroCount(remaining);
+			long bit = 1L << bitIndex;
+			remaining &= ~((ulong)bit);
+			int vk = baseVk + bitIndex;
+			if ((QueryAsyncKeyState(vk) & 0x8000) != 0)
+			{
+				return true;
+			}
+			// Self-heal stale bits from missed WM_KEYUP (e.g., UAC or lock-screen transitions).
+			Interlocked.And(ref maskField, ~bit);
+		}
+		return false;
+	}
+
 	public event EventHandler<GlobalKeyEventArgs>? OnKeyDown;
 
 	public event EventHandler<GlobalKeyEventArgs>? OnKeyUp;
@@ -350,6 +452,7 @@ public class KeyboardHook : IDisposable
 				_hookId = IntPtr.Zero;
 			}
 		}
+		ClearTrackedNonModifierKeys();
 	}
 
 	private void HookThreadMain()
@@ -463,6 +566,10 @@ public class KeyboardHook : IDisposable
 			bool isDown = num is WM_KEYDOWN or WM_SYSKEYDOWN;
 			bool isUp = num is WM_KEYUP or WM_SYSKEYUP;
 			bool physical = (kbd.flags & 0x10) == 0;
+			if (physical && (isDown || isUp))
+			{
+				TrackPhysicalNonModifierKey(vkCode, isDown);
+			}
 			var arrowState = physical && (isDown || isUp)
 				? _pinnedArrowKeys.Observe(vkCode, kbd.scanCode, kbd.flags, isDown) : PinnedArrowKeyEvent.Native;
 			if (arrowState == PinnedArrowKeyEvent.Owned) return 1;
