@@ -16,6 +16,18 @@ internal static class ShellActions
 	[DllImport("user32.dll", ExactSpelling = true)]
 	private static extern nint GetAncestor(nint hwnd, uint gaFlags);
 
+	[DllImport("user32.dll", CharSet = CharSet.Auto)]
+	private static extern int GetClassName(nint hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+	private static bool IsDesktopWindow(nint hwnd)
+	{
+		if (hwnd == IntPtr.Zero) return false;
+		var sb = new System.Text.StringBuilder(64);
+		if (GetClassName(hwnd, sb, sb.Capacity) <= 0) return false;
+		string cls = sb.ToString();
+		return cls is "Progman" or "WorkerW" or "SHELLDLL_DefView" or "SysListView32";
+	}
+
 	internal static void ExecuteShellTool(string verb) => ExecuteShellToolCore(verb, StarPie.Plugin.ProcessLaunchMode.Default);
 
 	internal static bool ExecuteShellToolWithMode(string verb, StarPie.Plugin.ProcessLaunchMode mode)
@@ -945,6 +957,95 @@ internal static class ShellActions
 				AppLogger.LogWarn($"Unknown ShellTool verb: '{verb}'");
 				break;
 		}
+	}
+
+	internal static bool TryGetActiveExplorerSelection(nint preferredHwnd, out string folder, out List<string> selectedPaths)
+	{
+		folder = "";
+		selectedPaths = new List<string>();
+		bool matchedExplorer = false;
+		try
+		{
+			nint fgHwnd = preferredHwnd != IntPtr.Zero ? preferredHwnd : WindowActions.GetForegroundWindow();
+			nint rootHwnd = fgHwnd != IntPtr.Zero ? GetAncestor(fgHwnd, 2 /* GA_ROOT */) : IntPtr.Zero;
+			bool isDesktop = IsDesktopWindow(fgHwnd) || (rootHwnd != IntPtr.Zero && IsDesktopWindow(rootHwnd));
+
+			Type? shellType = Type.GetTypeFromProgID("Shell.Application");
+			if (shellType == null) return false;
+			dynamic? shell = Activator.CreateInstance(shellType);
+			if (shell == null) return false;
+
+			dynamic windows = shell.Windows();
+			int count = windows.Count;
+			dynamic? bestFallbackDoc = null;
+
+			for (int i = 0; i < count; i++)
+			{
+				try
+				{
+					dynamic item = windows.Item(i);
+					if (item == null) continue;
+					nint itemHwnd = (nint)(long)item.HWND;
+					if (itemHwnd == fgHwnd || (rootHwnd != IntPtr.Zero && itemHwnd == rootHwnd))
+					{
+						matchedExplorer = true;
+						dynamic doc = item.Document;
+						if (doc == null) continue;
+						dynamic sel = doc.SelectedItems();
+						if (sel != null && sel.Count > 0)
+						{
+							folder = doc.Folder?.Self?.Path ?? "";
+							int selCount = sel.Count;
+							for (int j = 0; j < selCount; j++)
+							{
+								string p = sel.Item(j)?.Path ?? "";
+								if (!string.IsNullOrEmpty(p)) selectedPaths.Add(p);
+							}
+							if (selectedPaths.Count > 0) break;
+						}
+						else if (bestFallbackDoc == null)
+						{
+							bestFallbackDoc = doc;
+						}
+					}
+				}
+				catch { }
+			}
+
+			if (selectedPaths.Count == 0 && bestFallbackDoc != null)
+			{
+				try { folder = bestFallbackDoc.Folder?.Self?.Path ?? ""; }
+				catch { }
+			}
+
+			if (selectedPaths.Count == 0 && isDesktop)
+			{
+				try
+				{
+					dynamic? desk = windows.Item();
+					if (desk != null && desk.Document != null)
+					{
+						matchedExplorer = true;
+						string deskFolder = desk.Document.Folder?.Self?.Path ?? "";
+						if (!string.IsNullOrEmpty(deskFolder)) folder = deskFolder;
+						dynamic deskSel = desk.Document.SelectedItems();
+						if (deskSel != null && deskSel.Count > 0)
+						{
+							int dCount = deskSel.Count;
+							for (int j = 0; j < dCount; j++)
+							{
+								string p = deskSel.Item(j)?.Path ?? "";
+								if (!string.IsNullOrEmpty(p)) selectedPaths.Add(p);
+							}
+						}
+					}
+				}
+				catch { }
+			}
+		}
+		catch { }
+
+		return selectedPaths.Count > 0 || (matchedExplorer && !string.IsNullOrEmpty(folder) && Directory.Exists(folder));
 	}
 
 	private static (string folder, List<string> selectedPaths) GetActiveExplorerContext()

@@ -293,6 +293,64 @@ if (isolatedIconsDir.StartsWith(Path.GetFullPath(root), StringComparison.Ordinal
     Check(svg1 != null && svg2 != null && string.Equals(svg1.Key, svg2.Key, StringComparison.OrdinalIgnoreCase), "ImportCustomSvgData deduplicates identical SVG content");
     Check(Directory.GetFiles(isolatedIconsDir, "*.svg").Length == 1, "ImportCustomSvgData writes only 1 file for duplicate content");
 }
+// Issue #272 / #281: Selection placeholder expansion and PassSelectedFiles without touching OS or clipboard.
+try
+{
+    var sampleCtx = new ActionContextSnapshot(
+        @"C:\My Photos",
+        new[] { @"C:\My Photos\a 1.png", @"C:\My Photos\b""2.png" },
+        "hello 世界");
+    ActionContextVariables.CaptureOverride = (_, _, _) => sampleCtx;
+
+    string expandedUnquoted = ActionContextVariables.ExpandLaunchArguments("--open %filepath%", sampleCtx);
+    Check(expandedUnquoted == "--open \"C:\\My Photos\\a 1.png\"", "unquoted %filepath% auto-quoted");
+    string expandedQuoted = ActionContextVariables.ExpandLaunchArguments("\"%FILEPATH%\"", sampleCtx);
+    Check(expandedQuoted == "\"C:\\My Photos\\a 1.png\"", "already-quoted %FILEPATH% not double-quoted");
+    string expandedAll = ActionContextVariables.ExpandLaunchArguments("%filepaths%", sampleCtx);
+    Check(expandedAll == "\"C:\\My Photos\\a 1.png\" \"C:\\My Photos\\b\\\"2.png\"", "%filepaths% quotes and escapes multiple files");
+    string expandedFolder = ActionContextVariables.ExpandLaunchArguments("%folder%", sampleCtx);
+    Check(expandedFolder == "\"C:\\My Photos\"", "%folder% auto-quoted");
+    string expandedUrl = ActionContextVariables.ExpandWebUrl("https://example.invalid/?q=%text%", sampleCtx);
+    Check(expandedUrl == "https://example.invalid/?q=" + Uri.EscapeDataString("hello 世界"), "WebUrl URL-encodes %text%");
+    string expandedCmd = ActionContextVariables.ExpandCommand("dir %folder% %text_url%", sampleCtx);
+    Check(expandedCmd == "dir \"C:\\My Photos\" " + Uri.EscapeDataString("hello 世界"), "ExpandCommand handles folder and text_url");
+
+    var passItem = new ActionItem { Type = "Launch", Parameter = "viewer.exe", PassSelectedFiles = true };
+    Check(NativeActionDispatcher.ResolveLaunchArguments(passItem, "", 0, System.Windows.Input.ModifierKeys.None) == expandedAll, "PassSelectedFiles appends selected files when args empty");
+    Check(NativeActionDispatcher.ResolveLaunchArguments(passItem, "--fast", 0, System.Windows.Input.ModifierKeys.None) == "--fast " + expandedAll, "PassSelectedFiles appends after existing args");
+    Check(passItem.Clone().PassSelectedFiles, "ActionItem.Clone preserves PassSelectedFiles");
+    ActionContextVariables.CaptureOverride = (_, _, _) => new ActionContextSnapshot("", Array.Empty<string>(), "");
+    Check(NativeActionDispatcher.ResolveLaunchArguments(passItem, "", 0, System.Windows.Input.ModifierKeys.None) == "", "PassSelectedFiles with empty selection leaves args empty");
+}
+finally { ActionContextVariables.CaptureOverride = null; }
+
+// Issue #271 Part 1: SettingsWindowBoundsStore persistence and multi-monitor clamping.
+string boundsFile = Path.Combine(root, "bounds.json");
+var savedBounds = new SettingsWindowBounds(100, 80, 1300, 820, true);
+Check(SettingsWindowBoundsStore.TrySave(savedBounds, boundsFile), "bounds save succeeds");
+Check(SettingsWindowBoundsStore.TryLoad(boundsFile) == savedBounds, "bounds load roundtrips");
+Check(!SettingsWindowBoundsStore.TrySave(new SettingsWindowBounds(double.NaN, 0, 800, 600, false), boundsFile), "non-finite bounds rejected");
+var monitors = new[] { new System.Windows.Rect(0, 0, 1920, 1040), new System.Windows.Rect(1920, 0, 1920, 1040) };
+var keepOnSecond = SettingsWindowBoundsStore.ClampToWorkAreas(new System.Windows.Rect(2000, 100, 1200, 800), monitors, 1060, 660);
+Check(keepOnSecond == new System.Windows.Rect(2000, 100, 1200, 800), "valid bounds on second monitor preserved");
+var clampedOffscreen = SettingsWindowBoundsStore.ClampToWorkAreas(new System.Windows.Rect(5000, 200, 2400, 1500), monitors, 1060, 660);
+Check(clampedOffscreen.Width == 1920 && clampedOffscreen.Height == 1040 && clampedOffscreen.Left >= 1920 && clampedOffscreen.Top >= 0, "off-screen oversized bounds clamped into nearest monitor");
+
+// Issue #271 Part 2: WheelLayer shrink with custom selection & snapshot freshness.
+var shrinkLayer = new WheelLayer { SectorCount = 12 };
+var twelveActions = Enumerable.Range(0, 12).Select(i => new ActionItem { Type = "Hotkey", Name = $"S{i}", Parameter = $"K{i}" }).ToList();
+var keepCustom = new[] { 0, 2, 3, 5, 6, 8, 9, 11 };
+var shrunk = WheelLayer.SwitchSectorCountWithSelection(shrinkLayer, twelveActions, 12, 8, keepCustom, out var shrinkMap);
+Check(shrunk.Select(a => a.Name).SequenceEqual(keepCustom.Select(i => $"S{i}")), "custom shrink keeps exact sectors in clockwise order");
+Check(shrinkMap.Count == 8 && shrinkMap[11] == 7 && shrinkMap[2] == 1, "custom shrink emits accurate mapping");
+Check(shrinkLayer.SectorCountSnapshots!.ContainsKey("12") && shrinkLayer.SectorCountSnapshots.ContainsKey("8"), "both 12 and 8 snapshots recorded");
+Check(shrinkLayer.SectorCountSnapshots["8"].Select(a => a.Name).SequenceEqual(keepCustom.Select(i => $"S{i}")), "8 snapshot updated to latest selection");
+var restoredTwelve = WheelLayer.SwitchSectorCountWithSnapshots(shrinkLayer, shrunk, 8, 12, (a, o, n, _) => a ?? new(), out _);
+Check(restoredTwelve.Select(a => a.Name).SequenceEqual(twelveActions.Select(a => a.Name)), "switching 8->12 restores original 12 snapshot losslessly");
+bool badShrinkRejected = false;
+try { WheelLayer.SwitchSectorCountWithSelection(shrinkLayer, twelveActions, 12, 8, new[] { 0, 0, 2, 3, 4, 5, 6, 7 }, out _); }
+catch (ArgumentException) { badShrinkRejected = true; }
+Check(badShrinkRejected, "duplicate indices rejected by SwitchSectorCountWithSelection");
 var capture = new PluginImageCaptureService("fixture", PluginCapability.None);
 try { capture.SelectRegionAsync(default).GetAwaiter().GetResult(); throw new Exception("capture gate missing"); }
 catch (PluginCapabilityDeniedException e) { Check(e.Capability == PluginCapability.ScreenCapture, "shared image gate precedes selector"); }

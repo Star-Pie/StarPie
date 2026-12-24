@@ -13,9 +13,12 @@ internal static class NativeActionDispatcher
     internal static ExecutionProbe? ExecutionOverride { get; set; }
 
     internal static NativeActionResult Dispatch(ActionItem item, string? monitor, bool privateInput)
-        => Dispatch(item, monitor, privateInput, ModifierKeys.None);
+        => Dispatch(item, monitor, privateInput, ModifierKeys.None, 0);
 
     internal static NativeActionResult Dispatch(ActionItem item, string? monitor, bool privateInput, ModifierKeys triggerModifiers)
+        => Dispatch(item, monitor, privateInput, triggerModifiers, 0);
+
+    internal static NativeActionResult Dispatch(ActionItem item, string? monitor, bool privateInput, ModifierKeys triggerModifiers, nint targetHwnd)
     {
         string? type = NativeActionTypes.CanonicalType(item.Type);
         if (type == null) return NativeActionResult.InvalidParameters;
@@ -31,10 +34,17 @@ internal static class NativeActionDispatcher
         {
             case "Hotkey": InputActions.ExecuteHotkey(value, privateInput, triggerModifiers); break;
             case "Text": InputActions.SendTextInput(value, triggerModifiers); break;
-            case "Launch": return Result(LaunchActions.ExecuteLaunchWithMode(value, NativeActionParameters.Arguments(item), mode, targetMonitor: monitor));
+            case "Launch":
+                string resolvedArgs = ResolveLaunchArguments(item, NativeActionParameters.Arguments(item), targetHwnd, triggerModifiers);
+                return Result(LaunchActions.ExecuteLaunchWithMode(value, resolvedArgs, mode, targetMonitor: monitor));
             case "Folder": LaunchActions.ExecuteFolder(value); break;
-            case "WebUrl": LaunchActions.ExecuteWebUrl(value, NativeActionParameters.Browser(item), NativeActionParameters.BrowserPath(item), privateInput); break;
-            case "Command": return Result(LaunchActions.ExecuteCommandWithMode(value, mode, NativeActionParameters.Terminal(item)));
+            case "WebUrl":
+                string resolvedUrl = privateInput ? value : ResolveWebUrl(value, targetHwnd, triggerModifiers);
+                LaunchActions.ExecuteWebUrl(resolvedUrl, NativeActionParameters.Browser(item), NativeActionParameters.BrowserPath(item), privateInput);
+                break;
+            case "Command":
+                string resolvedCmd = ResolveCommand(value, targetHwnd, triggerModifiers);
+                return Result(LaunchActions.ExecuteCommandWithMode(resolvedCmd, mode, NativeActionParameters.Terminal(item)));
             case "ShellTool": return Result(ShellActions.ExecuteShellToolWithMode(value, mode));
             case "System": return Result(SystemActions.ExecuteSystem(value, triggerModifiers));
             case "Tile": WindowTiler.ExecuteTile(value); break;
@@ -45,6 +55,46 @@ internal static class NativeActionDispatcher
             default: return NativeActionResult.InvalidParameters;
         }
         return NativeActionResult.Completed;
+    }
+
+    internal static string ResolveLaunchArguments(ActionItem item, string rawArgs, nint targetHwnd, ModifierKeys triggerModifiers)
+    {
+        bool hasPlaceholder = ActionContextVariables.ContainsAnyPlaceholder(rawArgs);
+        bool passFiles = NativeActionParameters.PassSelectedFiles(item);
+        if (!hasPlaceholder && !passFiles)
+        {
+            return rawArgs;
+        }
+        bool needFiles = passFiles || ActionContextVariables.NeedsExplorerSelection(rawArgs);
+        bool needText = ActionContextVariables.NeedsSelectedText(rawArgs);
+        ActionContextSnapshot ctx = ActionContextVariables.Capture(needFiles, needText, targetHwnd, triggerModifiers);
+        if (hasPlaceholder)
+        {
+            return ActionContextVariables.ExpandLaunchArguments(rawArgs, ctx);
+        }
+        return ActionContextVariables.AppendSelectedFilesArgument(rawArgs, ctx.SelectedFilePaths);
+    }
+
+    internal static string ResolveCommand(string rawCommand, nint targetHwnd, ModifierKeys triggerModifiers)
+    {
+        if (!ActionContextVariables.ContainsAnyPlaceholder(rawCommand)) return rawCommand;
+        var ctx = ActionContextVariables.Capture(
+            ActionContextVariables.NeedsExplorerSelection(rawCommand),
+            ActionContextVariables.NeedsSelectedText(rawCommand),
+            targetHwnd,
+            triggerModifiers);
+        return ActionContextVariables.ExpandCommand(rawCommand, ctx);
+    }
+
+    internal static string ResolveWebUrl(string rawUrl, nint targetHwnd, ModifierKeys triggerModifiers)
+    {
+        if (!ActionContextVariables.ContainsAnyPlaceholder(rawUrl)) return rawUrl;
+        var ctx = ActionContextVariables.Capture(
+            ActionContextVariables.NeedsExplorerSelection(rawUrl),
+            ActionContextVariables.NeedsSelectedText(rawUrl),
+            targetHwnd,
+            triggerModifiers);
+        return ActionContextVariables.ExpandWebUrl(rawUrl, ctx);
     }
 
     private static NativeActionResult Result(bool success) => success ? NativeActionResult.Completed : NativeActionResult.Failed;

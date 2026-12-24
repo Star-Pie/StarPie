@@ -95,6 +95,7 @@ public static class ActionExecutor
 	{
 		ActionExecutionOverride = null;
 		NativeActionDispatcher.ExecutionOverride = null;
+		ActionContextVariables.CaptureOverride = null;
 		InputActions.ResetTestSeams();
 	}
 	#endregion
@@ -293,7 +294,7 @@ public static class ActionExecutor
 				return;
 			}
 
-			var result = NativeActionDispatcher.Dispatch(action, monitor, privateInput, triggerModifiers);
+			var result = NativeActionDispatcher.Dispatch(action, monitor, privateInput, triggerModifiers, context?.TargetHwnd ?? 0);
 			if (result == NativeActionResult.Completed) return;
 			if (privateInput) throw new InvalidOperationException(result.ToString());
 			ActionNotifications.Show(I18n.T("NativeActionFailed"), I18n.T(result == NativeActionResult.InvalidParameters
