@@ -710,6 +710,7 @@ public partial class SettingsWindow
 		if (FixedRedo != null) FixedRedo.IsEnabled = canRedo;
 		if (DeepUndo != null) DeepUndo.IsEnabled = canUndo;
 		if (DeepRedo != null) DeepRedo.IsEnabled = canRedo;
+		UpdateTopUndoRedoAndSaveBadges(canUndo, canRedo);
 
 		if (FocusUndoSubActionsBtn != null)
 		{

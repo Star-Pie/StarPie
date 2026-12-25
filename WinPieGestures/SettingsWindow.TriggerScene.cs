@@ -306,7 +306,7 @@ public partial class SettingsWindow
 
     private void RefreshTriggerSimulation()
     {
-        if (_refreshingTriggerScene || _resourcesReleased || TriggerSettingsGrid?.Visibility != Visibility.Visible ||
+        if (_refreshingTriggerScene || _resourcesReleased ||
             TriggerSimulatorPanel?.Visibility != Visibility.Visible || TriggerSimulatorOutcome == null ||
             TriggerSimulatorInputBox.SelectedValue is not TriggerSceneInput input ||
             ConfigManager.CurrentConfig is not { } config) return;

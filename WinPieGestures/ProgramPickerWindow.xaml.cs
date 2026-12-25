@@ -148,22 +148,49 @@ public partial class ProgramPickerWindow : Window
 		await LoadProgramsAsync(forceRescan: false);
 	}
 
+	private static readonly object LibraryGate = new();
+	private static List<ProgramItem>? _sharedLibrary;
+
+	internal static void ClearLibraryCache()
+	{
+		lock (LibraryGate) _sharedLibrary = null;
+	}
+
+	internal static async Task<List<ProgramItem>> LoadProgramLibraryAsync(bool forceRescan, CancellationToken ct = default)
+	{
+		if (!forceRescan)
+		{
+			lock (LibraryGate)
+			{
+				if (_sharedLibrary is { Count: > 0 })
+					return new List<ProgramItem>(_sharedLibrary);
+			}
+		}
+
+		List<ProgramItem>? list = null;
+		if (!forceRescan)
+		{
+			list = await Task.Run(() => LoadCache(), ct).ConfigureAwait(false);
+		}
+		ct.ThrowIfCancellationRequested();
+		if (list == null || list.Count == 0)
+		{
+			list = await Task.Run(() => ScanInstalledPrograms(), ct).ConfigureAwait(false);
+			ct.ThrowIfCancellationRequested();
+			_ = SaveCacheAsync(list);
+		}
+
+		lock (LibraryGate) _sharedLibrary = list;
+		return new List<ProgramItem>(list);
+	}
+
 	private async Task LoadProgramsAsync(bool forceRescan)
 	{
 		StatusTextBlock.Visibility = Visibility.Visible;
 		StatusTextBlock.Text = I18n.T("ProgramPickerScanning");
 		try
 		{
-			List<ProgramItem> list = null;
-			if (!forceRescan)
-			{
-				list = await Task.Run(() => LoadCache());
-			}
-			if (list == null || list.Count == 0)
-			{
-				list = await Task.Run(() => ScanInstalledPrograms());
-				SaveCacheAsync(list);
-			}
+			List<ProgramItem> list = await LoadProgramLibraryAsync(forceRescan);
 			_allPrograms.Clear();
 			_allPrograms.AddRange(list);
 			UpdateDisplayedList("");
@@ -181,7 +208,7 @@ public partial class ProgramPickerWindow : Window
 		await LoadProgramsAsync(forceRescan: true);
 	}
 
-	private List<ProgramItem> ScanInstalledPrograms()
+	private static List<ProgramItem> ScanInstalledPrograms()
 	{
 		Dictionary<string, ProgramItem> dictionary = new Dictionary<string, ProgramItem>(StringComparer.OrdinalIgnoreCase);
 		ScanShellAppsFolder(dictionary);
@@ -199,7 +226,7 @@ public partial class ProgramPickerWindow : Window
 		return list;
 	}
 
-	private void ScanShellAppsFolder(Dictionary<string, ProgramItem> dict)
+	private static void ScanShellAppsFolder(Dictionary<string, ProgramItem> dict)
 	{
 		try
 		{
@@ -336,7 +363,7 @@ public partial class ProgramPickerWindow : Window
 		return false;
 	}
 
-	private void AddProgramEntry(Dictionary<string, ProgramItem> dict, string displayName, string exePath, string appType = "Win32")
+	private static void AddProgramEntry(Dictionary<string, ProgramItem> dict, string displayName, string exePath, string appType = "Win32")
 	{
 		if (string.IsNullOrEmpty(exePath))
 		{
@@ -379,7 +406,7 @@ public partial class ProgramPickerWindow : Window
 		};
 	}
 
-	private void AddSystemApps(Dictionary<string, ProgramItem> dict)
+	private static void AddSystemApps(Dictionary<string, ProgramItem> dict)
 	{
 		string folderPath = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 		string folderPath2 = Environment.GetFolderPath(Environment.SpecialFolder.System);
@@ -395,7 +422,7 @@ public partial class ProgramPickerWindow : Window
 		AddProgramEntry(dict, "控制面板 (Control Panel)", Path.Combine(folderPath2, "control.exe"), "System");
 	}
 
-	private void ScanStartMenuShortcuts(Dictionary<string, ProgramItem> dict)
+	private static void ScanStartMenuShortcuts(Dictionary<string, ProgramItem> dict)
 	{
 		foreach (string item in new List<string>
 		{
@@ -429,7 +456,7 @@ public partial class ProgramPickerWindow : Window
 		}
 	}
 
-	private void ScanDesktopShortcuts(Dictionary<string, ProgramItem> dict)
+	private static void ScanDesktopShortcuts(Dictionary<string, ProgramItem> dict)
 	{
 		foreach (string item in new List<string>
 		{
@@ -459,7 +486,7 @@ public partial class ProgramPickerWindow : Window
 		}
 	}
 
-	private void ScanUserAppDataPrograms(Dictionary<string, ProgramItem> dict)
+	private static void ScanUserAppDataPrograms(Dictionary<string, ProgramItem> dict)
 	{
 		try
 		{
@@ -491,7 +518,7 @@ public partial class ProgramPickerWindow : Window
 		}
 	}
 
-	private void ScanWindowsApps(Dictionary<string, ProgramItem> dict)
+	private static void ScanWindowsApps(Dictionary<string, ProgramItem> dict)
 	{
 		try
 		{
@@ -511,7 +538,7 @@ public partial class ProgramPickerWindow : Window
 		}
 	}
 
-	private void ScanRegistryAppPaths(Dictionary<string, ProgramItem> dict)
+	private static void ScanRegistryAppPaths(Dictionary<string, ProgramItem> dict)
 	{
 		(RegistryHive, RegistryView)[] array = new(RegistryHive, RegistryView)[3]
 		{
@@ -558,7 +585,7 @@ public partial class ProgramPickerWindow : Window
 		}
 	}
 
-	private void ScanRegistryUninstall(Dictionary<string, ProgramItem> dict)
+	private static void ScanRegistryUninstall(Dictionary<string, ProgramItem> dict)
 	{
 		(RegistryHive, RegistryView)[] array = new(RegistryHive, RegistryView)[3]
 		{
@@ -633,7 +660,7 @@ public partial class ProgramPickerWindow : Window
 		}
 	}
 
-	private void ScanProgramFilesTopLevel(Dictionary<string, ProgramItem> dict)
+	private static void ScanProgramFilesTopLevel(Dictionary<string, ProgramItem> dict)
 	{
 		List<string> list = new List<string>();
 		string folderPath = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
@@ -677,7 +704,7 @@ public partial class ProgramPickerWindow : Window
 		}
 	}
 
-	private void ScanAllDrivesProgramDirectories(Dictionary<string, ProgramItem> dict)
+	private static void ScanAllDrivesProgramDirectories(Dictionary<string, ProgramItem> dict)
 	{
 		try
 		{

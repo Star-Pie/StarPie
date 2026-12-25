@@ -580,6 +580,12 @@
           </Grid>
         </StackPanel>
         <StackPanel Grid.Row="1" Margin="0,0,0,0">
+          <RadioButton Name="NavTab2" Style="{StaticResource NavTabRadioButtonStyle}" GroupName="SidebarTabs" Tag="2" Checked="NavTab_Checked" ToolTip="{Binding Text, ElementName=NavTab2Text}">
+            <StackPanel Orientation="Horizontal">
+              <Path Width="18" Height="18" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" Margin="0,0,14,0" Data="M19,3H5C3.89,3 3,3.89 3,5V19C3,20.1 3.89,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.89 20.1,3 19,3M19,5V19H5V5H19M7,7V9H17V7H7M7,11V13H17V11H7M7,15V17H14V15H7Z" />
+              <TextBlock Name="NavTab2Text" Text="手势动作" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </RadioButton>
           <RadioButton Name="NavTab0" Style="{StaticResource NavTabRadioButtonStyle}" GroupName="SidebarTabs" Tag="0" IsChecked="True" Checked="NavTab_Checked" ToolTip="{Binding Text, ElementName=NavTab0Text}">
             <StackPanel Orientation="Horizontal">
               <Path Width="18" Height="18" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" Margin="0,0,14,0" Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M12,6A6,6 0 0,0 6,12A6,6 0 0,0 12,18A6,6 0 0,0 18,12A6,6 0 0,0 12,6M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8Z" />
@@ -592,10 +598,10 @@
               <TextBlock Name="NavTab1Text" Text="外观样式" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
           </RadioButton>
-          <RadioButton Name="NavTab2" Style="{StaticResource NavTabRadioButtonStyle}" GroupName="SidebarTabs" Tag="2" Checked="NavTab_Checked" ToolTip="{Binding Text, ElementName=NavTab2Text}">
+          <RadioButton Name="NavTab5" Style="{StaticResource NavTabRadioButtonStyle}" GroupName="SidebarTabs" Tag="5" Checked="NavTab_Checked" ToolTip="{Binding Text, ElementName=NavTab5Text}">
             <StackPanel Orientation="Horizontal">
-              <Path Width="18" Height="18" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" Margin="0,0,14,0" Data="M19,3H5C3.89,3 3,3.89 3,5V19C3,20.1 3.89,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.89 20.1,3 19,3M19,5V19H5V5H19M7,7V9H17V7H7M7,11V13H17V11H7M7,15V17H14V15H7Z" />
-              <TextBlock Name="NavTab2Text" Text="手势动作" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Path Width="18" Height="18" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" Margin="0,0,14,0" Data="M20.5,11H19V7C19,5.89 18.1,5 17,5H13V3.5A2.5,2.5 0 0,0 10.5,1A2.5,2.5 0 0,0 8,3.5V5H4A2,2 0 0,0 2,7V10.8H3.5C5,10.8 6.2,12 6.2,13.5C6.2,15 5,16.2 3.5,16.2H2V20A2,2 0 0,0 4,22H7.8V20.5C7.8,19 9,17.8 10.5,17.8C12,17.8 13.2,19 13.2,20.5V22H17A2,2 0 0,0 19,20V16H20.5A2.5,2.5 0 0,0 23,13.5A2.5,2.5 0 0,0 20.5,11Z" />
+              <TextBlock Name="NavTab5Text" Text="插件与扩展" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
           </RadioButton>
           <RadioButton Name="NavTab3" Style="{StaticResource NavTabRadioButtonStyle}" GroupName="SidebarTabs" Tag="3" Checked="NavTab_Checked" ToolTip="{Binding Text, ElementName=NavTab3Text}">
@@ -608,12 +614,6 @@
             <StackPanel Orientation="Horizontal">
               <Path Width="18" Height="18" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" Margin="0,0,14,0" Data="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z" />
               <TextBlock Name="NavTab4Text" Text="关于软件" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </StackPanel>
-          </RadioButton>
-          <RadioButton Name="NavTab5" Style="{StaticResource NavTabRadioButtonStyle}" GroupName="SidebarTabs" Tag="5" Checked="NavTab_Checked" ToolTip="{Binding Text, ElementName=NavTab5Text}">
-            <StackPanel Orientation="Horizontal">
-              <Path Width="18" Height="18" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type RadioButton}}}" Margin="0,0,14,0" Data="M20.5,11H19V7C19,5.89 18.1,5 17,5H13V3.5A2.5,2.5 0 0,0 10.5,1A2.5,2.5 0 0,0 8,3.5V5H4A2,2 0 0,0 2,7V10.8H3.5C5,10.8 6.2,12 6.2,13.5C6.2,15 5,16.2 3.5,16.2H2V20A2,2 0 0,0 4,22H7.8V20.5C7.8,19 9,17.8 10.5,17.8C12,17.8 13.2,19 13.2,20.5V22H17A2,2 0 0,0 19,20V16H20.5A2.5,2.5 0 0,0 23,13.5A2.5,2.5 0 0,0 20.5,11Z" />
-              <TextBlock Name="NavTab5Text" Text="插件与扩展" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
           </RadioButton>
         </StackPanel>
@@ -677,9 +677,9 @@
           </Border>
 
           <!-- 底部版本与版权信息 (折叠态自动居中展示) -->
-          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.1.0-beta.2&#x0a;© 2026 StarPie">
+          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.1.0-beta.3&#x0a;© 2026 StarPie">
             <Border Name="SidebarVersionBadge" Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,3" HorizontalAlignment="Left" Margin="0,0,0,4">
-              <TextBlock Name="SidebarVersionText" Text="v2.1.0-beta.2" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+              <TextBlock Name="SidebarVersionText" Text="v2.1.0-beta.3" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
             </Border>
             <TextBlock Name="SidebarCopyrightText" Text="© 2026 StarPie" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
           </StackPanel>
@@ -687,7 +687,7 @@
       </Grid>
       </ScrollViewer>
     </Border>
-    <Grid Name="SettingsContentBody" Column="1" Margin="25,18,25,20">
+    <Grid Name="SettingsContentBody" Column="1" Margin="25,18,25,20" SizeChanged="SettingsContentBody_SizeChanged">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
@@ -701,6 +701,18 @@
           <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="15" Text="&#xE721;" />
         </Button>
         <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Name="TopAutoSaveStatusBadge" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="7,3" Margin="0,0,6,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Ellipse Name="TopAutoSaveDot" Width="6" Height="6" Fill="#10B981" Margin="0,0,5,0" VerticalAlignment="Center" />
+              <TextBlock Name="TopAutoSaveStatusText" Text="" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+          <Button Name="TopUndoButton" Width="28" Height="28" Padding="0" Margin="0,0,4,0" Style="{StaticResource ModernButtonStyle}" Click="TopUndoButton_Click">
+            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="12" Text="&#xE7A7;" />
+          </Button>
+          <Button Name="TopRedoButton" Width="28" Height="28" Padding="0" Margin="0,0,8,0" Style="{StaticResource ModernButtonStyle}" Click="TopRedoButton_Click">
+            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="12" Text="&#xE7A6;" />
+          </Button>
           <Button Name="InlineDescriptionsToggleBtn" Style="{StaticResource ModernButtonStyle}" Height="30" Padding="10,0" Margin="0,0,8,0" VerticalAlignment="Center" Click="InlineDescriptionsToggleBtn_Click" />
           <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal">
@@ -874,6 +886,31 @@
               </Grid.RowDefinitions>
               <StackPanel>
                 <StackPanel Name="TriggerCommonPanel">
+                  <Border Name="TriggerFeelPresetsPanel" Style="{StaticResource TriggerPageCard}">
+                    <StackPanel>
+                      <TextBlock Name="TriggerFeelPresetsTitleText" Style="{StaticResource TriggerPageSectionTitle}" Margin="0,0,0,8" />
+                      <UniformGrid Columns="3">
+                        <Button Name="TriggerPresetFastBtn" Tag="fast" Style="{StaticResource ModernButtonStyle}" Margin="0,0,6,0" Padding="10,7" HorizontalContentAlignment="Left" Click="TriggerFeelPreset_Click">
+                          <StackPanel>
+                            <TextBlock Name="TriggerPresetFastTitle" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Name="TriggerPresetFastDesc" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                          </StackPanel>
+                        </Button>
+                        <Button Name="TriggerPresetBalancedBtn" Tag="balanced" Style="{StaticResource ModernButtonStyle}" Margin="3,0,3,0" Padding="10,7" HorizontalContentAlignment="Left" Click="TriggerFeelPreset_Click">
+                          <StackPanel>
+                            <TextBlock Name="TriggerPresetBalancedTitle" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Name="TriggerPresetBalancedDesc" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                          </StackPanel>
+                        </Button>
+                        <Button Name="TriggerPresetPinnedBtn" Tag="pinned" Style="{StaticResource ModernButtonStyle}" Margin="6,0,0,0" Padding="10,7" HorizontalContentAlignment="Left" Click="TriggerFeelPreset_Click">
+                          <StackPanel>
+                            <TextBlock Name="TriggerPresetPinnedTitle" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Name="TriggerPresetPinnedDesc" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                          </StackPanel>
+                        </Button>
+                      </UniformGrid>
+                    </StackPanel>
+                  </Border>
                   <Border Style="{StaticResource TriggerPageCard}">
                     <StackPanel>
                       <TextBlock Name="TriggerRecorderTitleText" Style="{StaticResource TriggerPageSectionTitle}" />
@@ -1021,8 +1058,50 @@
                       </CheckBox>
                     </StackPanel>
                   </Border>
+                  <Border Name="TriggerSimpleUpsellBanner" Style="{StaticResource TriggerPageCard}" Background="{DynamicResource SubtleCardBrush}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Name="TriggerSimpleUpsellText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                      <Button Name="TriggerSimpleUpsellBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Height="28" Padding="10,0" Click="SwitchToExpertMode_Click" />
+                    </Grid>
+                  </Border>
                 </StackPanel>
                 <StackPanel Name="TriggerRulesPanel" Visibility="Collapsed">
+                  <Border Name="TriggerRulePipelineCard" Style="{StaticResource TriggerPageCard}">
+                    <StackPanel>
+                      <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="TriggerPipelineTitleText" Style="{StaticResource TriggerPageSectionTitle}" VerticalAlignment="Center" />
+                        <Button Name="TriggerPipeGoActionsBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Height="26" Padding="9,0" FontSize="11" Click="GoToMappingsTab_Click" />
+                      </Grid>
+                      <UniformGrid Columns="3">
+                        <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="9,7" Margin="0,0,5,0">
+                          <StackPanel>
+                            <TextBlock Name="TriggerPipeStep1Title" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                            <TextBlock Name="TriggerPipeStep1Desc" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                          </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="9,7" Margin="2,0,2,0">
+                          <StackPanel>
+                            <TextBlock Name="TriggerPipeStep2Title" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                            <TextBlock Name="TriggerPipeStep2Desc" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                          </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="9,7" Margin="5,0,0,0">
+                          <StackPanel>
+                            <TextBlock Name="TriggerPipeStep3Title" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                            <TextBlock Name="TriggerPipeStep3Desc" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                          </StackPanel>
+                        </Border>
+                      </UniformGrid>
+                    </StackPanel>
+                  </Border>
                   <Border Style="{StaticResource TriggerPageCard}">
                     <StackPanel>
                       <TextBlock Name="IsolationModeTitleText" Style="{StaticResource TriggerPageSectionTitle}" />
@@ -1900,6 +1979,23 @@
             </Grid.ColumnDefinitions>
             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,14,0">
               <StackPanel Margin="0,0,6,32">
+                <Border Name="AppearanceStructureLinkBanner" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,8">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Name="AppearanceStructureText" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Name="AppearanceEditRingsBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Height="24" Padding="8,0" FontSize="11" Margin="8,0,0,0" Click="GoToMappingsTab_Click" />
+                  </Grid>
+                </Border>
+                <WrapPanel Name="AppearanceSectionFilterBar" Margin="0,0,0,8">
+                  <RadioButton Name="ApFilterAllRadio" Tag="all" GroupName="AppearanceFilterGroup" IsChecked="True" Style="{StaticResource ModernSegmentRadioButtonStyle}" Margin="0,0,4,4" Checked="AppearanceSectionFilter_Checked" />
+                  <RadioButton Name="ApFilterThemeRadio" Tag="theme" GroupName="AppearanceFilterGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" Margin="0,0,4,4" Checked="AppearanceSectionFilter_Checked" />
+                  <RadioButton Name="ApFilterGeoRadio" Tag="geo" GroupName="AppearanceFilterGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" Margin="0,0,4,4" Checked="AppearanceSectionFilter_Checked" />
+                  <RadioButton Name="ApFilterLayoutRadio" Tag="layout" GroupName="AppearanceFilterGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" Margin="0,0,4,4" Checked="AppearanceSectionFilter_Checked" />
+                  <RadioButton Name="ApFilterMotionRadio" Tag="motion" GroupName="AppearanceFilterGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" Margin="0,0,0,4" Checked="AppearanceSectionFilter_Checked" />
+                </WrapPanel>
                 <Border x:Name="WheelAppearanceSidebar" Background="{DynamicResource CardBackgroundBrush}"
                         BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}"
                         CornerRadius="{DynamicResource CardCornerRadius}" Padding="16" Margin="0,0,0,12">
@@ -1907,7 +2003,7 @@
                 </Border>
                 <ContentControl x:Name="ThemeStudioHost" IsVisibleChanged="ThemeStudioHost_IsVisibleChanged" />
 
-                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="18" Margin="0,0,0,12">
+                <Border Name="AppearanceThemeCardBorder" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="18" Margin="0,0,0,12">
                   <UIElement.Effect>
                     <DynamicResource ResourceKey="CardShadowEffect" />
                   </UIElement.Effect>
@@ -2374,7 +2470,7 @@
                     </Border>
                   </StackPanel>
                 </Border>
-                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="18">
+                <Border Name="AppearanceLayoutCardBorder" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="18">
                   <UIElement.Effect>
                     <DynamicResource ResourceKey="CardShadowEffect" />
                   </UIElement.Effect>
@@ -2499,7 +2595,7 @@
                     </Border>
                   </StackPanel>
                 </Border>
-                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="18" Margin="0,12,0,0">
+                <Border Name="AppearanceCoreCardBorder" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="18" Margin="0,12,0,0">
                   <UIElement.Effect>
                     <DynamicResource ResourceKey="CardShadowEffect" />
                   </UIElement.Effect>
@@ -2891,6 +2987,26 @@
                     </Border>
                   </StackPanel>
                 </Border>
+                <Border Name="AppearanceAnimSpeedCardBorder" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="16" Margin="0,0,0,12">
+                  <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                      <TextBlock Name="AppearanceAnimSpeedTitleText" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                      <TextBlock Name="AppearanceAnimSpeedValueText" Text="80 ms" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <Slider Name="AppearanceAnimSpeedSlider" Minimum="10" Maximum="500" Value="80" SmallChange="5" LargeChange="10" TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="AppearanceAnimSpeedSlider_ValueChanged" />
+                    <TextBlock Name="AppearanceAnimSpeedHintText" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                  </StackPanel>
+                </Border>
+                <Border Name="AppearanceSimpleUpsellBanner" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,12">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Name="AppearanceSimpleUpsellText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" />
+                    <Button Name="AppearanceSimpleUpsellBtn" Grid.Column="1" Style="{StaticResource ModernButtonStyle}" Height="26" Padding="9,0" Click="SwitchToExpertMode_Click" />
+                  </Grid>
+                </Border>
               </StackPanel>
             </ScrollViewer>
             <Border Grid.Column="1" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="{DynamicResource ArtBorderThickness}" CornerRadius="{DynamicResource CardCornerRadius}" Padding="18">
@@ -3217,7 +3333,16 @@
             </Grid.ColumnDefinitions>
             <DockPanel Name="StudioRailPane" Grid.Column="0" Panel.ZIndex="5" Background="{DynamicResource CardBackgroundBrush}">
               <Button Name="StudioRailClose" DockPanel.Dock="Top" Content="&lt;" HorizontalAlignment="Right" Visibility="Collapsed" Click="StudioRailClick" Style="{StaticResource ModernButtonStyle}"/>
-              <local:MappingsProfileRail x:Name="StudioProfileRail"/>
+              <Border Name="StudioRailModeBar" DockPanel.Dock="Top" Margin="6,6,6,4" Padding="2" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="7">
+                <UniformGrid Columns="2">
+                  <RadioButton Name="StudioRailTabProfiles" Tag="profiles" GroupName="StudioRailModeGroup" IsChecked="True" Style="{StaticResource ModernSegmentRadioButtonStyle}" MinHeight="24" Padding="4,1" FontSize="11.5" Checked="StudioRailMode_Checked" />
+                  <RadioButton Name="StudioRailTabCatalog" Tag="catalog" GroupName="StudioRailModeGroup" Style="{StaticResource ModernSegmentRadioButtonStyle}" MinHeight="24" Padding="4,1" FontSize="11.5" Checked="StudioRailMode_Checked" />
+                </UniformGrid>
+              </Border>
+              <Grid>
+                <local:MappingsProfileRail x:Name="StudioProfileRail"/>
+                <local:StudioActionCatalog x:Name="StudioActionCatalog" Visibility="Collapsed" />
+              </Grid>
             </DockPanel>
             <GridSplitter Name="StudioRailSplitter" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource CardBorderBrush}" DragCompleted="StudioSplitCompleted"/>
 
@@ -4183,6 +4308,7 @@
                     <WrapPanel x:Name="StudioTopTools">
                       <Button x:Name="StudioRailToggle" Content="&lt;" Width="28" MinHeight="24" Padding="0"
                               Click="StudioRailClick" Style="{StaticResource ModernButtonStyle}" />
+                      <Button x:Name="StudioActionCatalogToggle" Click="StudioActionCatalogToggle_Click" Style="{StaticResource ModernButtonStyle}" Padding="7,2" Margin="4,0,0,0" />
                       <Button x:Name="StudioTierToggle" Visibility="Collapsed" Click="StudioTierClick" Style="{StaticResource ModernButtonStyle}" Padding="6,2" />
                       <Button x:Name="StudioListToggle" Click="StudioListClick" Style="{StaticResource ModernButtonStyle}" Padding="7,2" />
                     </WrapPanel>
@@ -4212,6 +4338,9 @@
                   <Button Name="PortalReturnLink" Visibility="Collapsed" Style="{StaticResource ModernButtonStyle}"
                           HorizontalAlignment="Left" MaxWidth="285" Padding="8,3" Margin="0,0,0,4" Click="PortalReturnLink_Click" />
                   <WrapPanel Name="DeepCanvasBreadcrumb" Visibility="Collapsed" Margin="0,0,0,4" />
+                  <Border Name="StudioRingControlBar" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="4,3,0,1" Margin="0,0,0,5">
+                    <WrapPanel Name="StudioRingPillsPanel" />
+                  </Border>
                   <!-- 一二级轮盘预览分段切换 -->
                   <StackPanel Name="StudioTierRow"><Border Name="CanvasTierSelector" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
                     <Grid>
@@ -4228,7 +4357,7 @@
                 <!-- 画布视口容器 (支持平移、缩放与扇区/中心圆拖拽交互) -->
                 <Border Grid.Row="1" Background="{DynamicResource PreviewCanvasBackgroundBrush}" BorderBrush="{DynamicResource PreviewCanvasBorderBrush}" BorderThickness="1" CornerRadius="10" ClipToBounds="True" Margin="0,2,0,8">
                   <Grid>
-                    <Grid Name="MappingsPreviewViewportContainer" SizeChanged="MappingsPreviewViewport_SizeChanged" ClipToBounds="True" Background="Transparent" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" RenderOptions.ClearTypeHint="Enabled" RenderOptions.BitmapScalingMode="HighQuality" MouseWheel="MappingsPreviewViewport_MouseWheel" PreviewMouseDown="MappingsPreviewViewport_MouseDown" PreviewMouseMove="MappingsPreviewViewport_MouseMove" PreviewMouseUp="MappingsPreviewViewport_MouseUp">
+                    <Grid Name="MappingsPreviewViewportContainer" AllowDrop="True" PreviewDragOver="MappingsPreviewViewport_PreviewDragOver" PreviewDragLeave="MappingsPreviewViewport_PreviewDragLeave" PreviewDrop="MappingsPreviewViewport_PreviewDrop" SizeChanged="MappingsPreviewViewport_SizeChanged" ClipToBounds="True" Background="Transparent" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" RenderOptions.ClearTypeHint="Enabled" RenderOptions.BitmapScalingMode="HighQuality" MouseWheel="MappingsPreviewViewport_MouseWheel" PreviewMouseDown="MappingsPreviewViewport_MouseDown" PreviewMouseMove="MappingsPreviewViewport_MouseMove" PreviewMouseUp="MappingsPreviewViewport_MouseUp">
                       <Path Stroke="{DynamicResource PreviewGridLineBrush}" StrokeThickness="0.5" Data="M0,150 L300,150 M150,0 L150,300" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                       <Canvas Name="MappingsWheelPreviewCanvas" Width="300" Height="300" HorizontalAlignment="Center" VerticalAlignment="Center" UseLayoutRounding="False" SnapsToDevicePixels="False" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" RenderOptions.ClearTypeHint="Enabled" RenderOptions.BitmapScalingMode="HighQuality">
                         <Canvas.Resources>
@@ -5271,7 +5400,7 @@
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="StarPie" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                       <Border Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Name="AboutVersionBadgeText" Text="v2.1.0-beta.2" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
+                        <TextBlock Name="AboutVersionBadgeText" Text="v2.1.0-beta.3" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                       </Border>
                     </StackPanel>
                     <TextBlock Name="Tab4_AppSloganText" Text="高质感、极速现代 Windows 鼠标轮盘笔势工具" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
@@ -5301,7 +5430,7 @@
                           <TextBlock Name="UpdateStatusBadgeText" Text="已是最新版本" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                         </Border>
                       </StackPanel>
-                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.1.0-beta.2 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.1.0-beta.3 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                       <Button Name="CheckUpdateNowBtn" Content="🔄 立即检查更新" Style="{StaticResource ModernButtonStyle}" Height="34" Padding="14,0" Margin="0,0,8,0" VerticalAlignment="Center" Click="CheckUpdateNowBtn_Click" />

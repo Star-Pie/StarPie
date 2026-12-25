@@ -516,6 +516,7 @@ public static string FormatKeyName(string? keyStr, uint vkCode = 0)
 		RegisterTriggerSceneStrings(Add);
 		RegisterOpenWheelStrings(Add);
 		RegisterSettingsSearchStrings(Add);
+		RegisterSettingsUxStrings(Add);
 		Add("StudioProfileInspectorHeading", "方案属性", "方案屬性", "Profile properties", "プロファイルの設定");
 		Add("StudioList", "列表", "清單", "List", "一覧");
 		Add("StudioSwitchToList", "切换列表模式", "切換列表模式", "Switch to list mode", "一覧モードに切り替え");

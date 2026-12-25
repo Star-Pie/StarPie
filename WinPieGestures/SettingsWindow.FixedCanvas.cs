@@ -133,20 +133,20 @@ public partial class SettingsWindow
             l => { l.FixedRings = menu; l.FixedRingsPaused = disable; if (!disable && oldDepth < 3) l.MaxMenuDepth = 3; });
     }
 
-    private void BeginFixedCanvas(WheelProfile profile)
+    private void BeginFixedCanvas(WheelProfile profile, int targetLevel = 3)
     {
         ShowStudioActionInspector();
         CloseDeepCanvas();
-        SetFixedCanvasContext(profile, profile.GetActiveLayer());
+        SetFixedCanvasContext(profile, profile.GetActiveLayer(), targetLevel);
     }
 
-    private void SetFixedCanvasContext(WheelProfile profile, WheelLayer layer)
+    private void SetFixedCanvasContext(WheelProfile profile, WheelLayer layer, int targetLevel = 3)
     {
         _twoTierEditorLayer = null;
         _fixedInnerLevel = null;
         _fixedProfile = profile;
         _fixedLayer = layer;
-        _fixedLevel = 3;
+        _fixedLevel = Math.Clamp(targetLevel, 3, Math.Max(3, layer.EffectiveMaxMenuDepth));
         Array.Clear(_fixedIndices);
         _boundFixedState = null;
         _fixedTransientSlot = null;
@@ -164,9 +164,9 @@ public partial class SettingsWindow
         else if (_fixedLayer != null) CloseFixedCanvas();
     }
 
-    private void OpenFixedCanvas(WheelProfile profile)
+    private void OpenFixedCanvas(WheelProfile profile, int targetLevel = 3)
     {
-        BeginFixedCanvas(profile);
+        BeginFixedCanvas(profile, targetLevel);
         RenderMappingsWheelPreview();
     }
 
