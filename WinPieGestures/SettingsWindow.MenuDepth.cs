@@ -26,6 +26,9 @@ public partial class SettingsWindow
 			MenuDepthPicker.SelectedIndex = layer == null ? -1 : layer.EffectiveMaxMenuDepth - 2;
 		}
 		finally { _refreshingMenuDepth = false; }
+		RefreshStudioRingControlBar();
+		RefreshAppearanceStructureBanner();
+		RefreshActionCatalogBadges();
 	}
 
 	private void MenuDepthPicker_Changed(object sender, SelectionChangedEventArgs e)

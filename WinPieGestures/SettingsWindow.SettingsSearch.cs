@@ -50,6 +50,8 @@ public partial class SettingsWindow
             () => RevealSearchAdvancedPanel(Tab1_LayerIndicatorCardBorder)),
         new(1, "PortalAppearanceTitle", Tab1_PortalAppearanceCardBorder, "SettingsSearchPortalAppearanceWords"),
         new(2, "StudioRailLibrary", StudioProfileRail, "SettingsSearchProfilesWords", null, ShowSearchProfileRail),
+        new(2, "SettingsUxSearchCatalog", StudioActionCatalog, "SettingsUxSearchCatalogWords", null, ShowSearchActionCatalog),
+        new(2, "SettingsUxSearchRingBar", StudioRingControlBar, "SettingsUxSearchRingBarWords"),
         new(2, "StudioConditions", StudioProfileApplicationScope, "SettingsSearchBindingWords", "StudioProfileInspectorHeading", ShowSearchProfileInspector),
         new(2, "MenuDepthLabel", MenuDepthPicker, null, "StudioStructure", ShowSearchProfileInspector),
         new(2, "FixedDisplay", FixedDisplay, "SettingsSearchDisplayWords", "StudioStructure", RevealSearchWheelDisplay, MenuDepthPicker),
@@ -252,8 +254,16 @@ public partial class SettingsWindow
 
     private void ShowSearchTriggerCommon() => ShowTriggerSceneSection("common");
     private void ShowSearchTriggerRules() => ShowTriggerSceneSection("rules");
-    private void ShowSearchTriggerAdvanced() => ShowTriggerSceneSection("advanced");
-    private void ShowSearchPortalTrigger() { ShowTriggerSceneSection("advanced"); PortalTriggerOptions.IsExpanded = true; }
+    private void ShowSearchTriggerAdvanced()
+    {
+        if (TriggerAdvancedTab != null && TriggerAdvancedTab.Visibility != Visibility.Visible)
+        {
+            _isTriggerAdvancedSearchRevealed = true;
+            TriggerAdvancedTab.Visibility = Visibility.Visible;
+        }
+        ShowTriggerSceneSection("advanced");
+    }
+    private void ShowSearchPortalTrigger() { ShowSearchTriggerAdvanced(); PortalTriggerOptions.IsExpanded = true; }
 
     private void RevealSearchGeometry()
     {
@@ -270,9 +280,32 @@ public partial class SettingsWindow
 
     private void ClearSettingsSearchReveal()
     {
-        if (_settingsSearchRevealedPanel == null) return;
-        _settingsSearchRevealedPanel.Visibility = Visibility.Collapsed;
-        _settingsSearchRevealedPanel = null;
+        if (_settingsSearchRevealedPanel != null)
+        {
+            _settingsSearchRevealedPanel.Visibility = Visibility.Collapsed;
+            _settingsSearchRevealedPanel = null;
+        }
+        if (_isTriggerAdvancedSearchRevealed)
+        {
+            _isTriggerAdvancedSearchRevealed = false;
+            bool isSimple = !string.Equals(ConfigManager.CurrentConfig?.ConfigMode, "Pro", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(ConfigManager.CurrentConfig?.ConfigMode, "Advanced", StringComparison.OrdinalIgnoreCase);
+            if (isSimple && TriggerAdvancedTab != null)
+            {
+                TriggerAdvancedTab.Visibility = Visibility.Collapsed;
+                if (TriggerAdvancedTab.IsChecked == true) ShowTriggerSceneSection("common");
+            }
+        }
+    }
+
+    private void ShowSearchActionCatalog()
+    {
+        MappingsViewModeCanvasRadio.IsChecked = true;
+        _studioHideRail = false;
+        _studioRailDrawer = true;
+        _studioInspectorDrawer = false;
+        UpdateStudioLayout();
+        SwitchStudioRailMode(showCatalog: true);
     }
 
     private void ShowSearchProfileRail()

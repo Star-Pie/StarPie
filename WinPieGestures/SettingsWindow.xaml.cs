@@ -419,7 +419,7 @@ public partial class SettingsWindow : Window
 	private bool _windowBoundsDirty;
 	private bool _isRestoringWindowBounds;
 
-	private static int _lastSelectedTabIndex;
+	private static int _lastSelectedTabIndex = 2;
 
 	private DispatcherTimer? _deferredCloseTimer;
 
@@ -539,6 +539,7 @@ public partial class SettingsWindow : Window
         FocusPluginPanel.FocusPluginReloadBtn.Click += FocusReloadPluginBtn_Click;
 		InitializeArtStyleStudio();
 		InitializeMappingsStudio();
+		InitializeActionCatalog();
 		InitializeDescriptionHints();
 		PreviewMouseDown += ProfileActivationInteraction_PreviewMouseDown;
 		if (MappingsProfileComboBox != null) MappingsProfileComboBox.PreviewMouseDown += CancelProfileActivationForNavigation;
@@ -1792,10 +1793,20 @@ public partial class SettingsWindow : Window
 			ConfigManager.CurrentConfig.ConfigMode = normalizedMode;
 		}
 
-		// 1. Tab 0 触发与场景隔离: 隐藏修饰键硬件旁路、鼠标手势卡片、外甩自定义动作、屏幕边缘防溢出
+		// 1. Tab 0 触发与场景隔离: 隐藏修饰键硬件旁路、鼠标手势卡片、外甩自定义动作、屏幕边缘防溢出与高级子页
 		if (Tab0_ModifierBypassPanel != null)
 		{
 			Tab0_ModifierBypassPanel.Visibility = isSimple ? Visibility.Collapsed : Visibility.Visible;
+		}
+		if (TriggerAdvancedTab != null && !_isTriggerAdvancedSearchRevealed)
+		{
+			TriggerAdvancedTab.Visibility = isSimple ? Visibility.Collapsed : Visibility.Visible;
+			if (isSimple && TriggerAdvancedTab.IsChecked == true)
+				ShowTriggerSceneSection("common");
+		}
+		if (TriggerSimpleUpsellBanner != null)
+		{
+			TriggerSimpleUpsellBanner.Visibility = isSimple ? Visibility.Visible : Visibility.Collapsed;
 		}
 
 		// 2. Tab 1 外观与形态: 隐藏独立字体选择与文字位置偏移
@@ -1845,6 +1856,8 @@ public partial class SettingsWindow : Window
 			Tab2_MappingsViewModeBorder.Visibility = Visibility.Visible;
 		}
 		UpdateStudioMode(isSimple);
+		ApplyAppearanceSectionFilter();
+		RefreshStudioRingControlBar();
 
 		// 4. Tab 3 高级系统: 隐藏低频备份/日志卡片
 		if (Tab3_MemoryCardBorder != null)
@@ -1956,6 +1969,7 @@ public partial class SettingsWindow : Window
 		{
 			BottomNoteText.Text = I18n.T("BottomStatusNote");
 		}
+		LocalizeSettingsUx();
 		if (SaveButton != null)
 		{
 			SaveButton.Content = I18n.T("BtnSave");
@@ -3920,21 +3934,41 @@ public partial class SettingsWindow : Window
 
 	private void RefreshAutoSaveStatus()
 	{
-		if (AutoSaveStatusText == null) return;
+		if (AutoSaveStatusText == null && TopAutoSaveStatusText == null) return;
+		string text;
+		Brush fg;
+		Color dotColor;
 		if (_autoSaveIsSaving)
 		{
-			AutoSaveStatusText.Text = I18n.T("AutoSaveSaving");
-			AutoSaveStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+			text = I18n.T("AutoSaveSaving");
+			fg = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+			dotColor = Color.FromRgb(245, 158, 11);
 		}
 		else if (_autoSaveSucceeded)
 		{
-			AutoSaveStatusText.Text = I18n.T("AutoSaveSaved");
-			AutoSaveStatusText.Foreground = (Brush)(TryFindResource("TextSecondaryBrush") ?? Brushes.Gray);
+			text = I18n.T("AutoSaveSaved");
+			fg = (Brush)(TryFindResource("TextSecondaryBrush") ?? Brushes.Gray);
+			dotColor = Color.FromRgb(16, 185, 129);
 		}
 		else
 		{
-			AutoSaveStatusText.Text = I18n.T("AutoSaveFailed");
-			AutoSaveStatusText.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+			text = I18n.T("AutoSaveFailed");
+			fg = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+			dotColor = Color.FromRgb(239, 68, 68);
+		}
+		if (AutoSaveStatusText != null)
+		{
+			AutoSaveStatusText.Text = text;
+			AutoSaveStatusText.Foreground = fg;
+		}
+		if (TopAutoSaveStatusText != null)
+		{
+			TopAutoSaveStatusText.Text = text;
+			TopAutoSaveStatusText.Foreground = fg;
+		}
+		if (TopAutoSaveDot != null)
+		{
+			TopAutoSaveDot.Fill = new SolidColorBrush(dotColor);
 		}
 	}
 
@@ -9843,7 +9877,8 @@ public partial class SettingsWindow : Window
 
 			UpdateStudioWheelFit();
 			RenderPortalBackLink();
-            if (RenderFixedCanvas(profile) || RenderActiveDeepCanvas(profile)) { RefreshStudioBranchTools(profile); RefreshStudioAppearance(); return; }
+            if (RenderFixedCanvas(profile) || RenderActiveDeepCanvas(profile)) { RefreshStudioRingControlBar(); RefreshStudioBranchTools(profile); RefreshStudioAppearance(); return; }
+            RefreshStudioRingControlBar();
             RefreshStudioBranchTools(profile);
             RefreshStudioAppearance();
 
@@ -12921,6 +12956,16 @@ public partial class SettingsWindow : Window
 		double num = Math.Round(e.NewValue);
 		ConfigManager.CurrentConfig.CustomAnimationDurationMs = num;
 		AnimSpeedSliderLabel.Text = $"{num:0} ms";
+		if (!_syncingAppearanceAnim && AppearanceAnimSpeedSlider != null && AppearanceAnimSpeedValueText != null)
+		{
+			_syncingAppearanceAnim = true;
+			try
+			{
+				AppearanceAnimSpeedSlider.Value = Math.Clamp(num, AppearanceAnimSpeedSlider.Minimum, AppearanceAnimSpeedSlider.Maximum);
+				AppearanceAnimSpeedValueText.Text = $"{num:0} ms";
+			}
+			finally { _syncingAppearanceAnim = false; }
+		}
 		if (Math.Abs(num - 130.0) < 1.0)
 		{
 			ConfigManager.CurrentConfig.AnimationSpeed = "Elegant";
