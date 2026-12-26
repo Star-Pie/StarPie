@@ -52,6 +52,11 @@ internal static class TriggerSceneRules
 			// The live raw-mouse guard gives even a conflicted wheel binding priority over the gesture.
 			if (ProfileTriggerRouter.TryResolveForConfig(config, cleanProcess, gestureSignature, out _) != ProfileTriggerResolution.None)
 				return TriggerSceneOutcome.WheelPriority;
+			if ((string.Equals(button, "LeftButton", StringComparison.OrdinalIgnoreCase) ||
+				 string.Equals(button, "RightButton", StringComparison.OrdinalIgnoreCase)) &&
+				ProfileTriggerRouter.TryResolveForConfig(config, cleanProcess,
+					ProfileTriggerSignature.ForMouse(TriggerConfig.LeftRightChordMouseButton, modifiers), out _) != ProfileTriggerResolution.None)
+				return TriggerSceneOutcome.WheelPriority;
 		}
 		else
 		{

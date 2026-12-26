@@ -8,6 +8,8 @@ public partial class GestureController
 {
     private readonly PinnedWheelState _pinState = new();
     private TriggerConfig? _pinTrigger;
+    private string? _activePhysicalMouseButton;
+    private string? _pinHeldPhysicalButton;
     private TargetWindowInfo? _pinTarget;
     private long _pinClickVersion = -1;
     private DeepPage? _pinPressedPage;
@@ -160,6 +162,7 @@ public partial class GestureController
     private void BeginPinnedPresentation(long version)
     {
         _pinTrigger = _activeTrigger?.Clone();
+        _pinHeldPhysicalButton = _activePhysicalMouseButton ?? _pinTrigger?.MouseButton;
         _pinTarget = _currentWheelFocusSession?.TargetInfo ?? _keyboardMatchingTarget;
         _pinTarget ??= WheelFocusSwitcher.ResolveTarget(_startPoint);
         if (_pinTarget.Hwnd == IntPtr.Zero || !WheelFocusSwitcher.IsTargetValid(_pinTarget))
@@ -183,9 +186,10 @@ public partial class GestureController
         ClearPinnedArrowSession();
         var originalTrigger = _pinTrigger ?? _activeTrigger;
         string? heldMouse = originalTrigger?.TriggerType == "Mouse"
-            ? (originalTrigger.MouseButton ?? ConfigManager.CurrentConfig.TriggerButton ?? "RightButton")
+            ? (_pinHeldPhysicalButton ?? originalTrigger.MouseButton ?? ConfigManager.CurrentConfig.TriggerButton ?? "RightButton")
             : null;
         if (!_pinState.EndWithMouseRelease(heldMouse)) return;
+        _pinHeldPhysicalButton = null;
         _pinClickVersion = -1;
         _pinPressedPage = null;
         _pinPressedLayer = null;
@@ -232,9 +236,10 @@ public partial class GestureController
     private bool HandlePinnedMouse(RawMouseEventArgs e)
     {
         var original = _pinTrigger ?? _activeTrigger;
-        var release = !e.IsButtonDown ? _pinState.TakeMouseUp(e.MouseButton,
-            original?.TriggerType == "Mouse" ? (original.MouseButton ?? ConfigManager.CurrentConfig.TriggerButton ?? "RightButton") : null,
-            _isGestureActive) : PinnedMouseRelease.None;
+        string? originalHeldButton = original?.TriggerType == "Mouse"
+            ? (_pinHeldPhysicalButton ?? original.MouseButton ?? ConfigManager.CurrentConfig.TriggerButton ?? "RightButton")
+            : null;
+        var release = !e.IsButtonDown ? _pinState.TakeMouseUp(e.MouseButton, originalHeldButton, _isGestureActive) : PinnedMouseRelease.None;
         if (release != PinnedMouseRelease.None)
         {
             _mouseHook.ForgetActiveTrigger(e.MouseButton);

@@ -677,9 +677,9 @@
           </Border>
 
           <!-- 底部版本与版权信息 (折叠态自动居中展示) -->
-          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.1.0-beta.3&#x0a;© 2026 StarPie">
+          <StackPanel Name="SidebarFooterPanel" Margin="0,0,0,5" ToolTip="StarPie v2.1.0-beta.4&#x0a;© 2026 StarPie">
             <Border Name="SidebarVersionBadge" Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,3" HorizontalAlignment="Left" Margin="0,0,0,4">
-              <TextBlock Name="SidebarVersionText" Text="v2.1.0-beta.3" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
+              <TextBlock Name="SidebarVersionText" Text="v2.1.0-beta.4" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" />
             </Border>
             <TextBlock Name="SidebarCopyrightText" Text="© 2026 StarPie" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
           </StackPanel>
@@ -926,6 +926,8 @@
                                 MinHeight="30" Padding="10,4" Margin="0,2,6,2" Click="RecordTriggerButton_Click" />
                         <Button Name="ResetDefaultTriggerButton" AutomationProperties.AutomationId="ResetDefaultTriggerButton"
                                 Style="{StaticResource TriggerPageButton}" Click="ResetDefaultTriggerButton_Click" />
+                        <Button Name="UseLeftRightChordTriggerButton" AutomationProperties.AutomationId="UseLeftRightChordTriggerButton"
+                                Style="{StaticResource TriggerPageButton}" Margin="6,2,0,2" Click="UseLeftRightChordTriggerButton_Click" />
                       </WrapPanel>
                       <Border Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,8,0,0">
                         <Grid>
@@ -1145,19 +1147,22 @@
                       <TextBlock Name="TriggerFilterProcessesLabel" Style="{StaticResource TriggerPageCaption}" Margin="0,8,0,0" />
                       <TextBox Name="TriggerFilterProcessesBox" MinHeight="30" VerticalContentAlignment="Center"
                                TextChanged="TriggerFilterProcesses_Changed" Margin="0,3,0,8" />
-                      <Expander Name="TriggerAddAppExpander" Margin="0,1,0,7">
-                        <StackPanel Margin="0,6,0,0">
+                      <Border Name="TriggerAddAppPanel" Background="{DynamicResource SubtleCardBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                              BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,2,0,8">
+                        <StackPanel>
+                          <TextBlock Name="TriggerAddAppTitleText" FontSize="12.5" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
                           <TextBlock Name="TriggerNewProcessLabel" Style="{StaticResource TriggerPageCaption}" Margin="0,0,0,3" />
                           <TextBox Name="NewBlacklistProcessTextBox" MinHeight="30" FontSize="12" VerticalContentAlignment="Center"
                                    KeyDown="NewBlacklistProcessTextBox_KeyDown" />
-                          <WrapPanel Margin="0,4,0,7">
+                          <WrapPanel Margin="0,6,0,0">
                             <Button Name="AddBlacklistButton" Style="{StaticResource PrimaryButtonStyle}" MinHeight="28" Padding="8,3"
                                     Margin="0,2,7,2" Click="AddBlacklistButton_Click" />
                             <Button Name="BrowseBlacklistButton" Style="{StaticResource TriggerPageButton}" Click="BrowseBlacklistButton_Click" />
                             <Button Name="TriggerCaptureProcessButton" Style="{StaticResource TriggerPageButton}" Click="TriggerCaptureProcess_Click" />
                           </WrapPanel>
                         </StackPanel>
-                      </Expander>
+                      </Border>
                       <TextBlock Name="TriggerProcessListStatus" Style="{StaticResource TriggerPageCaption}" />
                       <ListBox Name="BlacklistListBox" MaxHeight="265" Margin="0,0,0,8"
                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -1218,6 +1223,8 @@
                             <Button Name="RecordProcessTriggerButton" Style="{StaticResource PrimaryButtonStyle}" MinHeight="28"
                                     Padding="8,3" Margin="0,2,6,2" Click="RecordProcessTriggerButton_Click" />
                             <Button Name="ResetProcessTriggerButton" Style="{StaticResource TriggerPageButton}" Click="ResetProcessTriggerButton_Click" />
+                            <Button Name="UseProcessLeftRightChordButton" AutomationProperties.AutomationId="UseProcessLeftRightChordButton"
+                                    Style="{StaticResource TriggerPageButton}" Margin="6,2,0,2" Click="UseProcessLeftRightChordButton_Click" />
                           </WrapPanel>
 
                           <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8">
@@ -1327,6 +1334,34 @@
                             </Grid>
                             <TextBlock Name="MouseReleaseDebounceValueDescText" Text="建议 8～15 ms，默认 12 ms。数值越大越能过滤微动抖动，但松手后的动作延迟也会相应增加。" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
                           </StackPanel>
+                        </StackPanel>
+                      </Border>
+
+                      <!-- 4. 左右键同时按灵敏度 (#277) -->
+                      <Border Name="ChordTuningPanel" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,12">
+                        <StackPanel>
+                          <TextBlock Name="ChordTuningTitleText" Text="左右键同时按灵敏度" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" />
+                          <TextBlock Name="ChordTuningDescText" Text="控制双向「左键 + 右键同时按」的时间窗与允许位移；标准模式默认使用 120 ms / 10 px。" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,8" TextWrapping="Wrap" />
+                          <Grid Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="64" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Name="ChordWindowTitleText" Text="双键判定时间窗" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Name="ChordWindowValueLabel" Grid.Column="1" Text="120 ms" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="12.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          </Grid>
+                          <Slider Name="ChordWindowSlider" AutomationProperties.AutomationId="ChordWindowSlider" Minimum="40" Maximum="300" Value="120" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="ChordWindowSlider_ValueChanged" />
+                          <TextBlock Name="ChordWindowDescText" Text="第一键按下后多少毫秒内按下第二键视为同时按。建议 80～160 ms，默认 120 ms。" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                          <Grid Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="64" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Name="ChordMoveToleranceTitleText" Text="双键允许位移" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Name="ChordMoveToleranceValueLabel" Grid.Column="1" Text="10 px" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="12.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          </Grid>
+                          <Slider Name="ChordMoveToleranceSlider" AutomationProperties.AutomationId="ChordMoveToleranceSlider" Minimum="2" Maximum="30" Value="10" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="ChordMoveToleranceSlider_ValueChanged" />
+                          <TextBlock Name="ChordMoveToleranceDescText" Text="两键按下期间光标移动超过此距离则视为正常拖拽，不触发轮盘。默认 10 px。" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
                         </StackPanel>
                       </Border>
                     </StackPanel>
@@ -5400,7 +5435,7 @@
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="StarPie" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                       <Border Background="{DynamicResource NavTabActiveBgBrush}" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Name="AboutVersionBadgeText" Text="v2.1.0-beta.3" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
+                        <TextBlock Name="AboutVersionBadgeText" Text="v2.1.0-beta.4" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                       </Border>
                     </StackPanel>
                     <TextBlock Name="Tab4_AppSloganText" Text="高质感、极速现代 Windows 鼠标轮盘笔势工具" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
@@ -5430,7 +5465,7 @@
                           <TextBlock Name="UpdateStatusBadgeText" Text="已是最新版本" FontWeight="Bold" Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="11" />
                         </Border>
                       </StackPanel>
-                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.1.0-beta.3 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                      <TextBlock Name="UpdateStatusDescText" Text="当前运行版本: StarPie v2.1.0-beta.4 (64位)。" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                       <Button Name="CheckUpdateNowBtn" Content="🔄 立即检查更新" Style="{StaticResource ModernButtonStyle}" Height="34" Padding="14,0" Margin="0,0,8,0" VerticalAlignment="Center" Click="CheckUpdateNowBtn_Click" />

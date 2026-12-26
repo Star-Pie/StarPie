@@ -36,6 +36,7 @@ public partial class SettingsWindow
         new(0, "SubmenuStyleTitle", Tab0_SubmenuStyleTitleText, "SettingsSearchSubmenuWords", "TriggerSceneAdvancedTab", ShowSearchTriggerAdvanced, Tab0_MultiTierSectionTitleText),
         new(0, "PortalTriggerTitle", PortalTriggerOptions, "SettingsSearchPortalTriggerWords", "TriggerSceneAdvancedTab", ShowSearchPortalTrigger),
         new(0, "TriggerSceneInputTolerance", SensitivityTitleText, "SettingsSearchToleranceWords", "TriggerSceneAdvancedTab", ShowSearchTriggerAdvanced),
+        new(0, "TriggerChordTuningTitle", ChordTuningTitleText, "SettingsSearchChordWords", "TriggerSceneAdvancedTab", ShowSearchTriggerAdvanced),
         new(0, "GestureTitle", GestureTitleText, null, "TriggerSceneAdvancedTab", ShowSearchTriggerAdvanced),
         new(0, "OuterEscapeTitle", OuterEscapeTitleText, null, "TriggerSceneAdvancedTab", ShowSearchTriggerAdvanced),
         new(0, "EdgeOverflowTitle", EdgeOverflowTitleText, null, "TriggerSceneAdvancedTab", ShowSearchTriggerAdvanced),

@@ -405,8 +405,9 @@ public partial class GestureController : IDisposable
 		// Keep the intercepted Down's release ownership after visibility/session
 		// state is cleared. Raw input drains it even while the host is paused.
 		if (_mouseTriggerDown && _activeTrigger?.TriggerType == "Mouse")
-			_pinState.OwnMouseUp(_activeTrigger.MouseButton ?? ConfigManager.CurrentConfig.TriggerButton ?? "RightButton");
+			_pinState.OwnMouseUp(_activePhysicalMouseButton ?? _activeTrigger.MouseButton ?? ConfigManager.CurrentConfig.TriggerButton ?? "RightButton");
 		_mouseTriggerDown = false;
+		_activePhysicalMouseButton = null;
 		EndPinnedTracking();
 		_keyboardMatchingTarget = null;
 		_keyboardPanelTarget = 0;
@@ -1149,6 +1150,7 @@ public partial class GestureController : IDisposable
 		_currentWheelFocusSession = focusSession;
 
 		string triggerBtn = triggerConfig.MouseButton ?? ConfigManager.CurrentConfig.TriggerButton ?? "RightButton";
+		_activePhysicalMouseButton = e.PhysicalMouseButton ?? triggerBtn;
 		_startPoint = e.Position;
 		_lastMovePoint = _startPoint;
 		var (scaleX, scaleY) = RadialWindow.GetMonitorDpiScale(_startPoint);
@@ -1200,10 +1202,10 @@ public partial class GestureController : IDisposable
 		string targetProc = matchingTarget?.MatchingProcessName ?? ActiveWindowHelper.GetMatchingActiveWindowProcessName();
 		// 冲突守卫：若手势按键与目标窗口的任一有效轮盘触发键重叠，
 		// 优先保证轮盘入口，手势让位，杜绝同一物理按键被双重拦截。
-		if (ProfileTriggerRouter.HasMouseTrigger(
-			targetProc,
-			gestureButton,
-			KeyboardHook.GetCurrentModifiers()))
+		var rawMods = KeyboardHook.GetCurrentModifiers();
+		if (ProfileTriggerRouter.HasMouseTrigger(targetProc, gestureButton, rawMods) ||
+			(MouseChordTracker.IsChordParticipant(gestureButton) &&
+			 ProfileTriggerRouter.HasMouseTrigger(targetProc, TriggerConfig.LeftRightChordMouseButton, rawMods)))
 		{
 			return;
 		}
@@ -1804,6 +1806,7 @@ public partial class GestureController : IDisposable
 		}
 		bool wasTriggerDown = _mouseTriggerDown;
 		_mouseTriggerDown = false;
+		_activePhysicalMouseButton = null;
 		CancelLongPressTimer();
 
 		var focusSession = _currentWheelFocusSession;
@@ -1821,7 +1824,7 @@ public partial class GestureController : IDisposable
 		{
 			CancelGestureTracking();
 			_isWaitingForThreshold = false;
-			if (!string.IsNullOrEmpty(triggerButton))
+			if (!string.IsNullOrEmpty(triggerButton) && !TriggerConfig.IsLeftRightChord(triggerButton))
 				ThreadPool.QueueUserWorkItem(_ => _mouseHook.ReplayTriggerClick(triggerButton));
 			return true;
 		}
@@ -1829,7 +1832,7 @@ public partial class GestureController : IDisposable
 		if (!_isGestureActive)
 		{
 			// 等待状态已结束但手势未激活时补发原生点击，避免丢键。
-			if (!string.IsNullOrEmpty(triggerButton))
+			if (!string.IsNullOrEmpty(triggerButton) && !TriggerConfig.IsLeftRightChord(triggerButton))
 				ThreadPool.QueueUserWorkItem(_ => _mouseHook.ReplayTriggerClick(triggerButton));
 			return true;
 		}

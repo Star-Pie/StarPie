@@ -36,6 +36,7 @@ internal readonly record struct ProfileTriggerSignature(
 
 	internal static string NormalizeMouseButton(string? mouseButton)
 	{
+		if (TriggerConfig.IsLeftRightChord(mouseButton)) return TriggerConfig.LeftRightChordMouseButton;
 		if (string.Equals(mouseButton, "LeftButton", StringComparison.OrdinalIgnoreCase)) return "LeftButton";
 		if (string.Equals(mouseButton, "MiddleButton", StringComparison.OrdinalIgnoreCase)) return "MiddleButton";
 		if (string.Equals(mouseButton, "XButton1", StringComparison.OrdinalIgnoreCase)) return "XButton1";

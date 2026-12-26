@@ -81,6 +81,18 @@ public class AppConfig
 	/// <summary>鼠标右键释放稳定等待时间（毫秒），有效范围 1～100，默认 12。</summary>
 	public int MouseReleaseDebounceMs { get; set; } = 12;
 
+	/// <summary>左右键同时按触发的时间窗（毫秒），有效范围 40～300，默认 120。</summary>
+	public int ChordWindowMs { get; set; } = 120;
+
+	/// <summary>左右键同时按触发的允许位移（像素），有效范围 2～30，默认 10。</summary>
+	public int ChordMoveTolerancePx { get; set; } = 10;
+
+	internal int EffectiveChordWindowMs =>
+		ChordWindowMs > 0 ? Math.Clamp(ChordWindowMs, 40, 300) : 120;
+
+	internal int EffectiveChordMoveTolerancePx =>
+		ChordMoveTolerancePx > 0 ? Math.Clamp(ChordMoveTolerancePx, 2, 30) : 10;
+
 	/// <summary>控制台配置模式："Simple"（简单轻量模式，隐藏低频高级微调）或 "Pro"（高级全量模式，开放全部配置）。</summary>
 	public string ConfigMode { get; set; } = "Simple";
 

@@ -71,7 +71,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     if ($csprojContent -match '<Version>(?<v>[^<]+)</Version>') {
         $Version = $Matches['v'].Trim()
     } else {
-        $Version = "2.1.0-beta.3"
+        $Version = "2.1.0-beta.4"
     }
 }
 

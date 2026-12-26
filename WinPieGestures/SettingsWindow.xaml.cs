@@ -1031,6 +1031,24 @@ public partial class SettingsWindow : Window
 		{
 			MouseReleaseDebouncePanel.Visibility = ConfigManager.CurrentConfig.EnableMouseReleaseDebounce ? Visibility.Visible : Visibility.Collapsed;
 		}
+		int chordWindowMs = ConfigManager.CurrentConfig.EffectiveChordWindowMs;
+		if (ChordWindowSlider != null)
+		{
+			ChordWindowSlider.Value = chordWindowMs;
+		}
+		if (ChordWindowValueLabel != null)
+		{
+			ChordWindowValueLabel.Text = $"{chordWindowMs} ms";
+		}
+		int chordMoveTol = ConfigManager.CurrentConfig.EffectiveChordMoveTolerancePx;
+		if (ChordMoveToleranceSlider != null)
+		{
+			ChordMoveToleranceSlider.Value = chordMoveTol;
+		}
+		if (ChordMoveToleranceValueLabel != null)
+		{
+			ChordMoveToleranceValueLabel.Text = $"{chordMoveTol} px";
+		}
 		if (CoreDeadzoneSlider != null)
 		{
 			double deadzone = ConfigManager.CurrentConfig.CoreDeadzoneRadius > 0.0 ? ConfigManager.CurrentConfig.CoreDeadzoneRadius : 35.0;
@@ -2047,6 +2065,22 @@ public partial class SettingsWindow : Window
 		{
 			MouseReleaseDebounceValueDescText.Text = I18n.T("MouseReleaseDebounceValueDesc");
 		}
+		if (UseLeftRightChordTriggerButton != null)
+		{
+			UseLeftRightChordTriggerButton.Content = I18n.T("TriggerBtnLeftRightChordShort");
+			UseLeftRightChordTriggerButton.ToolTip = I18n.T("TriggerBtnLeftRightChordTip");
+		}
+		if (UseProcessLeftRightChordButton != null)
+		{
+			UseProcessLeftRightChordButton.Content = I18n.T("TriggerBtnLeftRightChordShort");
+			UseProcessLeftRightChordButton.ToolTip = I18n.T("TriggerBtnLeftRightChordTip");
+		}
+		if (ChordTuningTitleText != null) ChordTuningTitleText.Text = I18n.T("TriggerChordTuningTitle");
+		if (ChordTuningDescText != null) ChordTuningDescText.Text = I18n.T("TriggerChordTuningDesc");
+		if (ChordWindowTitleText != null) ChordWindowTitleText.Text = I18n.T("TriggerChordWindowTitle");
+		if (ChordWindowDescText != null) ChordWindowDescText.Text = I18n.T("TriggerChordWindowDesc");
+		if (ChordMoveToleranceTitleText != null) ChordMoveToleranceTitleText.Text = I18n.T("TriggerChordMoveTolTitle");
+		if (ChordMoveToleranceDescText != null) ChordMoveToleranceDescText.Text = I18n.T("TriggerChordMoveTolDesc");
 		if (GestureMappingTitleText != null)
 		{
 			GestureMappingTitleText.Text = I18n.T("GestureMappingTitleText");
@@ -4113,6 +4147,14 @@ public partial class SettingsWindow : Window
 			if (MouseReleaseDebounceSlider != null)
 			{
 				ConfigManager.CurrentConfig.MouseReleaseDebounceMs = Math.Clamp((int)Math.Round(MouseReleaseDebounceSlider.Value), 1, 100);
+			}
+			if (ChordWindowSlider != null)
+			{
+				ConfigManager.CurrentConfig.ChordWindowMs = Math.Clamp((int)Math.Round(ChordWindowSlider.Value), 40, 300);
+			}
+			if (ChordMoveToleranceSlider != null)
+			{
+				ConfigManager.CurrentConfig.ChordMoveTolerancePx = Math.Clamp((int)Math.Round(ChordMoveToleranceSlider.Value), 2, 30);
 			}
 			if (CoreDeadzoneSlider != null)
 			{
@@ -11467,9 +11509,32 @@ public partial class SettingsWindow : Window
 
 	private void UpdateTriggerBadgeDisplay()
 	{
+		var trigger = ConfigManager.CurrentConfig?.Trigger;
 		if (CurrentTriggerBadgeText != null)
-			CurrentTriggerBadgeText.Text = FormatTriggerDisplay(ConfigManager.CurrentConfig?.Trigger);
+			CurrentTriggerBadgeText.Text = FormatTriggerDisplay(trigger);
+		SetChordButtonActiveStyle(UseLeftRightChordTriggerButton,
+			trigger != null && string.Equals(trigger.TriggerType, "Mouse", StringComparison.OrdinalIgnoreCase) &&
+			TriggerConfig.IsLeftRightChord(trigger.MouseButton));
 		UpdateLongPressTriggerControls();
+	}
+
+	private void SetChordButtonActiveStyle(System.Windows.Controls.Button? button, bool active)
+	{
+		if (button == null) return;
+		if (active)
+		{
+			button.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "NavTabActiveBgBrush");
+			button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "NavTabActiveFgBrush");
+			button.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "AccentPrimaryBrush");
+			button.FontWeight = FontWeights.SemiBold;
+		}
+		else
+		{
+			button.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+			button.ClearValue(System.Windows.Controls.Control.ForegroundProperty);
+			button.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
+			button.ClearValue(System.Windows.Controls.Control.FontWeightProperty);
+		}
 	}
 
 	public static string FormatTriggerDisplay(TriggerConfig? trigger)
@@ -11510,11 +11575,12 @@ public partial class SettingsWindow : Window
 		}
 		string mouseText = trigger.MouseButton switch
 		{
-			"MiddleButton" => I18n.T("TriggerBtnMiddle"), 
-			"XButton1" => I18n.T("TriggerBtnX1"), 
-			"XButton2" => I18n.T("TriggerBtnX2"), 
-			"LeftButton" => I18n.T("TriggerBtnLeftOnly"), 
-			_ => I18n.T("TriggerBtnRight"), 
+			TriggerConfig.LeftRightChordMouseButton => I18n.T("TriggerBtnLeftRightChord"),
+			"MiddleButton" => I18n.T("TriggerBtnMiddle"),
+			"XButton1" => I18n.T("TriggerBtnX1"),
+			"XButton2" => I18n.T("TriggerBtnX2"),
+			"LeftButton" => I18n.T("TriggerBtnLeftOnly"),
+			_ => I18n.T("TriggerBtnRight"),
 		};
 		if (!string.IsNullOrEmpty(text))
 		{
@@ -11834,6 +11900,32 @@ public partial class SettingsWindow : Window
 		}
 	}
 
+	private void UseLeftRightChordTriggerButton_Click(object sender, RoutedEventArgs e)
+	{
+		if (ConfigManager.CurrentConfig == null) return;
+		var chordTrigger = new TriggerConfig
+		{
+			TriggerType = "Mouse",
+			MouseButton = TriggerConfig.LeftRightChordMouseButton
+		};
+		chordTrigger.DisplayText = FormatTriggerDisplay(chordTrigger);
+		if (ProfileTriggerRouter.ConflictsWithParallelTrigger(ConfigManager.CurrentConfig, chordTrigger))
+		{
+			StopTriggerRecording(saved: false);
+			ShowProfileRouteError(ProfileTriggerValidationError.Conflict);
+			return;
+		}
+		ConfigManager.CurrentConfig.Trigger = chordTrigger;
+		ConfigManager.CurrentConfig.TriggerButton = TriggerConfig.LeftRightChordMouseButton;
+		StopTriggerRecording(saved: true);
+		ScheduleAutoSave();
+		RefreshTriggerSimulation();
+		if (LiveSensorStatusText != null)
+		{
+			LiveSensorStatusText.Text = I18n.TF("TriggerChordSelectedTip", I18n.T("TriggerBtnLeftRightChord"));
+		}
+	}
+
 	public void ProcessRawMouseButton(string mouseButton, uint mouseData = 0u, ModifierKeys? capturedModifiers = null)
 	{
 		if (_recordingActivationProfile != null)
@@ -12137,6 +12229,36 @@ public partial class SettingsWindow : Window
 			return;
 		}
 		ConfigManager.CurrentConfig.MouseReleaseDebounceMs = debounceMs;
+		ScheduleAutoSave();
+	}
+
+	private void ChordWindowSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+	{
+		int windowMs = Math.Clamp((int)Math.Round(e.NewValue), 40, 300);
+		if (ChordWindowValueLabel != null)
+		{
+			ChordWindowValueLabel.Text = $"{windowMs} ms";
+		}
+		if (!_isUiInitialized || _isUpdatingUi || ConfigManager.CurrentConfig == null)
+		{
+			return;
+		}
+		ConfigManager.CurrentConfig.ChordWindowMs = windowMs;
+		ScheduleAutoSave();
+	}
+
+	private void ChordMoveToleranceSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+	{
+		int movePx = Math.Clamp((int)Math.Round(e.NewValue), 2, 30);
+		if (ChordMoveToleranceValueLabel != null)
+		{
+			ChordMoveToleranceValueLabel.Text = $"{movePx} px";
+		}
+		if (!_isUiInitialized || _isUpdatingUi || ConfigManager.CurrentConfig == null)
+		{
+			return;
+		}
+		ConfigManager.CurrentConfig.ChordMoveTolerancePx = movePx;
 		ScheduleAutoSave();
 	}
 
@@ -16103,12 +16225,15 @@ public partial class SettingsWindow : Window
 	private void ShowProcessTriggerCard(string proc)
 	{
 		if (ConfigManager.CurrentConfig is not { } config || ViewsTriggerAllowList(config) || string.IsNullOrWhiteSpace(proc)) return;
-		if (_isRecordingProcessTrigger && !string.Equals(proc, _recordingProcessName, StringComparison.OrdinalIgnoreCase))
-			HideProcessTriggerCard();
+		if (_isRecordingProcessTrigger) StopProcessTriggerRecording(saved: false);
 		_recordingProcessName = proc.Trim().ToLowerInvariant();
 		if (SelectedProcessNameLabel != null)
 		{
 			SelectedProcessNameLabel.Text = _recordingProcessName;
+		}
+		if (ProcessLiveSensorStatusText != null)
+		{
+			ProcessLiveSensorStatusText.Text = I18n.T("ProcessSensorReadyTip");
 		}
 		if (BlacklistProcessTriggerCard != null)
 		{
@@ -16133,6 +16258,9 @@ public partial class SettingsWindow : Window
 
 		TriggerConfig? trigger = null;
 		ConfigManager.CurrentConfig.BlacklistTriggerOverrides?.TryGetValue(_recordingProcessName, out trigger);
+		SetChordButtonActiveStyle(UseProcessLeftRightChordButton,
+			trigger != null && string.Equals(trigger.TriggerType, "Mouse", StringComparison.OrdinalIgnoreCase) &&
+			TriggerConfig.IsLeftRightChord(trigger.MouseButton));
 
 		if (trigger != null)
 		{
@@ -16250,6 +16378,28 @@ public partial class SettingsWindow : Window
 		}
 	}
 
+	private void UseProcessLeftRightChordButton_Click(object sender, RoutedEventArgs e)
+	{
+		if (string.IsNullOrWhiteSpace(_recordingProcessName) || ConfigManager.CurrentConfig == null) return;
+		var chordTrigger = new TriggerConfig
+		{
+			TriggerType = "Mouse",
+			MouseButton = TriggerConfig.LeftRightChordMouseButton
+		};
+		chordTrigger.DisplayText = FormatTriggerDisplay(chordTrigger);
+		ConfigManager.CurrentConfig.BlacklistTriggerOverrides ??= new Dictionary<string, TriggerConfig>(StringComparer.OrdinalIgnoreCase);
+		ConfigManager.CurrentConfig.BlacklistTriggerOverrides[_recordingProcessName] = chordTrigger;
+		ScheduleAutoSave();
+		StopProcessTriggerRecording(saved: true);
+		if (ProcessLiveSensorStatusText != null)
+		{
+			ProcessLiveSensorStatusText.Text = I18n.TF("TriggerChordSelectedTip", I18n.T("TriggerBtnLeftRightChord"));
+		}
+		UpdateProcessTriggerCardVisual();
+		RefreshProcessListUI();
+		RefreshTriggerSimulation();
+	}
+
 	private void CloseProcessTriggerCardBtn_Click(object sender, RoutedEventArgs e)
 	{
 		HideProcessTriggerCard();
@@ -16262,7 +16412,6 @@ public partial class SettingsWindow : Window
 		{
 			BlacklistListBox.SelectedItem = vm;
 			ShowProcessTriggerCard(vm.ProcessName);
-			StartProcessTriggerRecording();
 		}
 	}
 

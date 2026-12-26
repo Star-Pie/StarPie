@@ -13,6 +13,8 @@ public class MouseEventArgs : EventArgs
 
 	internal ProfileTriggerActivation? TriggerActivation { get; set; }
 
+	internal string? PhysicalMouseButton { get; set; }
+
 	public MouseEventArgs(double x, double y, TargetWindowInfo? targetWindow = null)
 	{
 		Position = new Point(x, y);
@@ -27,6 +29,7 @@ public class MouseEventArgs : EventArgs
 		Handled = false;
 		TargetWindow = targetWindow;
 		TriggerActivation = null;
+		PhysicalMouseButton = null;
 	}
 }
 

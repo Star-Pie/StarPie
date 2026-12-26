@@ -89,5 +89,18 @@ public static partial class I18n
         add("TriggerSceneReasonFullScreenBypass", "全屏暂停已开启，且此应用不在允许名单中。", "已啟用全螢幕暫停，且此應用程式不在允許清單內。", "Full-screen blocking is on, and this app is not exempt.", "全画面時の停止が有効で、このアプリは許可リストにありません。");
         add("TriggerSceneReasonWheelAllowed", "按当前规则可用此触发键呼出轮盘。", "依目前規則可使用此觸發鍵喚出輪盤。", "The current rules allow the wheel to open with this trigger.", "現在のルールでは、このトリガーでホイールを呼び出せます。");
         add("TriggerSceneReasonGestureAllowed", "按当前规则可用此按键启动手势识别。", "依目前規則可使用此按鍵啟動手勢辨識。", "The current rules allow this input to start gesture recognition.", "現在のルールでは、この入力でジェスチャー認識を開始できます。");
+
+        // Left + Right Mouse Chord (#277)
+        add("TriggerBtnLeftRightChord", "🖱️ 鼠标左键 + 右键同时按", "🖱️ 滑鼠左鍵 + 右鍵同時按", "🖱️ Left + Right Mouse Chord", "🖱️ マウス左右同時押し");
+        add("TriggerBtnLeftRightChordShort", "左右键同时按", "左右鍵同時按", "Left + Right Chord", "左右同時押し");
+        add("TriggerBtnLeftRightChordTip", "同时按下左键与右键（先左后右或先右后左均可）呼出轮盘；单独左/右键点击与拖拽零延迟完全不受影响，适合 Blender、C4D、CAD 等软件。\n提示：首键按住会透传给目标软件，先右后左时个别桌面应用在松开右键时可能会弹出上下文菜单。", "同時按下左鍵與右鍵（先左後右或先右後左皆可）喚出輪盤；單獨左/右鍵點擊與拖曳零延遲完全不受影響，適合 Blender、C4D、CAD 等軟體。\n提示：首鍵按下會透傳給目標軟體，先右後左時個別桌面應用在放開右鍵時可能會彈出右鍵選單。", "Press Left and Right buttons together (either order) to open the wheel. Single Left/Right clicks and drags keep zero-latency native behavior for Blender, C4D, and CAD.\nNote: the first button passes through to the app, so Right-then-Left may open a context menu on some apps when releasing Right.", "左右ボタン同時押し（どちらが先でも可）でホイールを開きます。単独のクリックやドラッグは遅延なしで Blender・C4D・CAD 等に影響しません。\n注意：先に押したボタンはアプリへ透過するため、右→左の順で離した際にメニューが開く場合があります。");
+        add("TriggerChordSelectedTip", "✅ 已设为「{0}」：单独左/右键点击与拖拽不受影响，同时按下左右键即可呼出轮盘。", "✅ 已設為「{0}」：單獨左/右鍵點擊與拖曳不受影響，同時按下左右鍵即可喚出輪盤。", "✅ Set to \"{0}\": single Left/Right clicks and drags stay unaffected; press both together to open the wheel.", "✅ 「{0}」に設定しました。単独クリック・ドラッグはそのまま、左右同時押しでホイールを開きます。");
+        add("TriggerChordTuningTitle", "左右键同时按灵敏度", "左右鍵同時按靈敏度", "Left + Right chord timing", "左右同時押しの判定調整");
+        add("TriggerChordTuningDesc", "控制双向「左键 + 右键同时按」的时间窗与允许位移；标准模式默认使用 120 ms / 10 px。", "控制雙向「左鍵 + 右鍵同時按」的時間窗與允許位移；標準模式預設使用 120 ms / 10 px。", "Tune the time window and allowed pointer movement for the bidirectional Left + Right chord (defaults: 120 ms / 10 px).", "左右同時押しの受付時間と許容移動距離を調整します（既定値: 120 ms / 10 px）。");
+        add("TriggerChordWindowTitle", "双键判定时间窗", "雙鍵判定時間窗", "Chord time window", "同時押し受付時間");
+        add("TriggerChordWindowDesc", "第一键按下后多少毫秒内按下第二键视为同时按。建议 80～160 ms，默认 120 ms。", "第一鍵按下後多少毫秒內按下第二鍵視為同時按。建議 80～160 ms，預設 120 ms。", "Maximum delay between the first and second button press. Recommended: 80–160 ms (default 120 ms).", "1つ目のボタンから2つ目を押すまでの最大間隔。推奨 80〜160 ms（既定 120 ms）。");
+        add("TriggerChordMoveTolTitle", "双键允许位移", "雙鍵允許位移", "Chord move tolerance", "同時押しの許容移動");
+        add("TriggerChordMoveTolDesc", "两键按下期间光标移动超过此距离则视为正常拖拽，不触发轮盘。默认 10 px。", "兩鍵按下期間游標移動超過此距離則視為正常拖曳，不觸發輪盤。預設 10 px。", "If the cursor moves farther than this before the second press, treat it as a normal drag (default 10 px).", "2つ目を押す前にこの距離以上動いた場合は通常ドラッグとして扱います（既定 10 px）。");
+        add("SettingsSearchChordWords", "左右键 同时按 合弦 双键 blender c4d 建模 chord left right", "左右鍵 同時按 合弦 雙鍵 blender c4d 建模 chord left right", "left right chord simultaneous dual button blender c4d cad", "左右 同時押し コード blender c4d cad");
     }
 }
