@@ -107,6 +107,8 @@ public class MouseHook
 
 	private ProfileTriggerActivation? _activeMouseTriggerActivation;
 
+	private readonly MouseChordTracker _chordTracker = new();
+
 	public bool IsPaused
 	{
 		get
@@ -388,7 +390,24 @@ public class MouseHook
 			if (nCode >= 0)
 			{
 				var input = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
-				if (input.dwExtraInfo != StarPieExtraInfo && TryDrainPinnedRelease((int)wParam, input.mouseData)) return 1;
+				if (input.dwExtraInfo != StarPieExtraInfo)
+				{
+					int pausedMsg = (int)wParam;
+					string? pausedBtn = pausedMsg switch
+					{
+						WM_LBUTTONDOWN or WM_LBUTTONUP => "LeftButton",
+						WM_RBUTTONDOWN or WM_RBUTTONUP => "RightButton",
+						_ => null
+					};
+					bool pausedDown = pausedMsg is WM_LBUTTONDOWN or WM_RBUTTONDOWN;
+					if (pausedBtn != null && !pausedDown && _chordTracker.TryConsumeOwnedSecondUp(pausedBtn))
+					{
+						ForgetActiveTrigger(pausedBtn);
+						return 1;
+					}
+					if (TryDrainPinnedRelease(pausedMsg, input.mouseData)) return 1;
+					if (pausedBtn != null) _chordTracker.TrackPhysicalButton(pausedBtn, pausedDown);
+				}
 			}
 			return CallNextHookEx(_hookId, nCode, wParam, lParam);
 		}
@@ -404,6 +423,7 @@ public class MouseHook
 			int num = (int)wParam;
 			if (num == 512)
 			{
+				_chordTracker.OnMouseMove(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, ConfigManager.CurrentConfig?.EffectiveChordMoveTolerancePx ?? 10);
 				MouseEventArgs e = _moveArgs;
 				e.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y);
 				OnMouseMove?.Invoke(this, e);
@@ -465,18 +485,68 @@ public class MouseHook
 				System.Windows.Point mousePt = new System.Windows.Point(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y);
 				TargetWindowInfo targetAtPoint = WheelFocusSwitcher.ResolveTarget(mousePt);
 
+				if (flag2 && _chordTracker.TryConsumeOwnedSecondUp(text))
+				{
+					ForgetActiveTrigger(text);
+					return 1;
+				}
+
 				RawMouseEventArgs e3 = _rawButtonArgs;
 				e3.Update(num, text, mSLLHOOKSTRUCT.mouseData, flag, mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
 				OnRawMouseButtonEvent?.Invoke(this, e3);
 				if (e3.Handled)
 				{
+					_chordTracker.TrackPhysicalButton(text, flag);
 					return 1; // 手势等已接管该按键：拦截原生事件
 				}
 
 				string activeProc = targetAtPoint.MatchingProcessName;
-				if (flag && _activeMouseTriggerButton == null)
+				if (flag)
 				{
-					if (!KeyboardHook.HasNonModifierKeyDown())
+					bool chordHandled = false;
+					if (_activeMouseTriggerButton == null && !KeyboardHook.HasNonModifierKeyDown() && MouseChordTracker.IsChordParticipant(text))
+					{
+						var cfg = ConfigManager.CurrentConfig;
+						ProfileTriggerActivation? chordActivation = null;
+						ChordDownResult chordResult = _chordTracker.OnButtonDown(
+							text,
+							mSLLHOOKSTRUCT.pt.x,
+							mSLLHOOKSTRUCT.pt.y,
+							Environment.TickCount64,
+							cfg?.EffectiveChordWindowMs ?? 120,
+							cfg?.EffectiveChordMoveTolerancePx ?? 10,
+							() =>
+							{
+								ProfileTriggerResolution chordRes = ProfileTriggerRouter.TryResolveMouse(
+									activeProc,
+									TriggerConfig.LeftRightChordMouseButton,
+									KeyboardHook.GetCurrentModifiers(),
+									out chordActivation);
+								return chordRes == ProfileTriggerResolution.Match && chordActivation != null;
+							});
+						if (chordResult == ChordDownResult.TriggerChord && chordActivation != null)
+						{
+							MouseEventArgs e4 = _triggerDownArgs;
+							e4.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
+							e4.TriggerActivation = chordActivation;
+							e4.PhysicalMouseButton = text;
+							OnTriggerButtonDown?.Invoke(this, e4);
+							if (e4.Handled)
+							{
+								_activeMouseTriggerButton = text;
+								_activeMouseTriggerActivation = e4.TriggerActivation ?? chordActivation;
+								return 1;
+							}
+							_chordTracker.AbortChordActivation();
+							chordHandled = true;
+						}
+					}
+					else if (MouseChordTracker.IsChordParticipant(text))
+					{
+						_chordTracker.TrackPhysicalButton(text, isDown: true);
+					}
+
+					if (!chordHandled && _activeMouseTriggerButton == null && !KeyboardHook.HasNonModifierKeyDown())
 					{
 						ProfileTriggerResolution resolution = ProfileTriggerRouter.TryResolveMouse(
 							activeProc,
@@ -488,6 +558,7 @@ public class MouseHook
 							MouseEventArgs e4 = _triggerDownArgs;
 							e4.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
 							e4.TriggerActivation = activation;
+							e4.PhysicalMouseButton = text;
 							OnTriggerButtonDown?.Invoke(this, e4);
 							if (e4.Handled)
 							{
@@ -498,20 +569,50 @@ public class MouseHook
 						}
 					}
 				}
-				else if (flag2 && string.Equals(text, _activeMouseTriggerButton, StringComparison.OrdinalIgnoreCase))
+				else if (flag2)
 				{
-					ProfileTriggerActivation? activation = _activeMouseTriggerActivation;
-					_activeMouseTriggerButton = null;
-					_activeMouseTriggerActivation = null;
-					if (activation != null)
+					ChordUpResult chordUp = _chordTracker.OnButtonUp(text);
+					if (chordUp == ChordUpResult.SwallowOwnedRemainder)
 					{
-						MouseEventArgs e5 = _triggerUpArgs;
-						e5.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
-						e5.TriggerActivation = activation;
-						OnTriggerButtonUp?.Invoke(this, e5);
-						if (e5.Handled)
+						ForgetActiveTrigger(text);
+						return 1;
+					}
+					if (chordUp is ChordUpResult.ReleaseAndSwallow or ChordUpResult.ReleaseAndPassThrough)
+					{
+						ProfileTriggerActivation? activation = _activeMouseTriggerActivation;
+						_activeMouseTriggerButton = null;
+						_activeMouseTriggerActivation = null;
+						if (activation != null)
 						{
-							return 1;
+							MouseEventArgs e5 = _triggerUpArgs;
+							e5.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
+							e5.TriggerActivation = activation;
+							e5.PhysicalMouseButton = text;
+							OnTriggerButtonUp?.Invoke(this, e5);
+							if (chordUp == ChordUpResult.ReleaseAndSwallow && e5.Handled)
+							{
+								return 1;
+							}
+						}
+						// First button DOWN was passed through, so its UP must never be swallowed.
+						return CallNextHookEx(_hookId, nCode, wParam, lParam);
+					}
+					if (string.Equals(text, _activeMouseTriggerButton, StringComparison.OrdinalIgnoreCase))
+					{
+						ProfileTriggerActivation? activation = _activeMouseTriggerActivation;
+						_activeMouseTriggerButton = null;
+						_activeMouseTriggerActivation = null;
+						if (activation != null)
+						{
+							MouseEventArgs e5 = _triggerUpArgs;
+							e5.Update(mSLLHOOKSTRUCT.pt.x, mSLLHOOKSTRUCT.pt.y, targetAtPoint);
+							e5.TriggerActivation = activation;
+							e5.PhysicalMouseButton = text;
+							OnTriggerButtonUp?.Invoke(this, e5);
+							if (e5.Handled)
+							{
+								return 1;
+							}
 						}
 					}
 				}
@@ -523,6 +624,7 @@ public class MouseHook
 	// Used only on the mouse hook thread when a cancelled pinned session drains its owned release.
 	internal void ForgetActiveTrigger(string button)
 	{
+		_chordTracker.ForgetActiveChord(button);
 		if (string.Equals(_activeMouseTriggerButton, button, StringComparison.OrdinalIgnoreCase))
 		{
 			_activeMouseTriggerButton = null;

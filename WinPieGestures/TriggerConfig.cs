@@ -2,6 +2,11 @@
 
 public class TriggerConfig
 {
+	public const string LeftRightChordMouseButton = "LeftRightChord";
+
+	public static bool IsLeftRightChord(string? mouseButton) =>
+		string.Equals(mouseButton, LeftRightChordMouseButton, StringComparison.OrdinalIgnoreCase);
+
 	public string TriggerType { get; set; } = "Mouse";
 
 	public string MouseButton { get; set; } = "RightButton";

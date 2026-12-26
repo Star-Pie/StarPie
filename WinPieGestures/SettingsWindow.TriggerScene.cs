@@ -65,6 +65,22 @@ public partial class SettingsWindow
         }
         var control = FindInputControl(InputHitTest(point) as DependencyObject);
         if (control == null) return false;
+        if (ReferenceEquals(control, UseProcessLeftRightChordButton) ||
+            ReferenceEquals(control, ResetProcessTriggerButton))
+        {
+            if (_isRecordingProcessTrigger) StopProcessTriggerRecording(saved: false);
+            if (_isRecordingTrigger) StopTriggerRecording(saved: false);
+            StopPinnedNavRecording();
+            return true;
+        }
+        if (ReferenceEquals(control, UseLeftRightChordTriggerButton) ||
+            ReferenceEquals(control, ResetDefaultTriggerButton))
+        {
+            if (_isRecordingTrigger) StopTriggerRecording(saved: false);
+            if (_isRecordingProcessTrigger) StopProcessTriggerRecording(saved: false);
+            StopPinnedNavRecording();
+            return true;
+        }
         if (!ReferenceEquals(control, RecordTriggerButton) &&
             !ReferenceEquals(control, RecordProcessTriggerButton) &&
             !IsPinnedNavKeyButton(control))
@@ -220,7 +236,7 @@ public partial class SettingsWindow
         ProcessListDescText.Text = viewed
             ? mode ? I18n.T(allowed == 0 ? "TriggerSceneEmptyAllow" : "TriggerSceneAllowActive") : I18n.T("TriggerSceneAllowStored")
             : mode ? I18n.T("TriggerSceneExcludeStored") : I18n.T("TriggerSceneExcludeActive");
-        TriggerAddAppExpander.Header = I18n.T(viewed ? "TriggerSceneAddAllowed" : "TriggerSceneAddExcluded");
+        TriggerAddAppTitleText.Text = I18n.T(viewed ? "TriggerSceneAddAllowed" : "TriggerSceneAddExcluded");
         TriggerUndoRemoveButton.Visibility = ReferenceEquals(_removedTriggerRule?.Config, config)
             ? Visibility.Visible : Visibility.Collapsed;
     }
