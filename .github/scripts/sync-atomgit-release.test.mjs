@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { readFileSync, existsSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough, Writable, Readable } from 'node:stream';
 import { configuration, syncRelease } from './sync-atomgit-release.mjs';
@@ -735,3 +737,38 @@ for (const [name, behavior, expected] of [
     assert.ok(f.calls.filter(call => call.method === 'PUT').length <= 1);
   });
 }
+
+test('LOCAL_ASSETS_DIR uses verified local files and skips GitHub asset download', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'starpie-local-assets-'));
+  try {
+    const content = Buffer.alloc(256 * 1024, 0x5a);
+    await writeFile(join(dir, 'StarPie.zip'), content);
+    const f = fixture({
+      files: [{ id: 11, name: 'StarPie.zip', content }],
+      env: { LOCAL_ASSETS_DIR: dir },
+    });
+    const result = await f.run();
+    assert.equal(result.uploaded, 1);
+    assert.equal(result.verified, 1);
+    assert.equal(f.calls.filter((call) => call.host === 'api.github.com' && call.path.includes('/releases/assets/')).length, 0);
+    assert.ok(f.logs.some((line) => line.includes('Using verified local asset') && line.includes('skipped GitHub download')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('LOCAL_ASSETS_DIR aborts before AtomGit write when local SHA-256 mismatches GitHub', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'starpie-local-assets-bad-'));
+  try {
+    await writeFile(join(dir, 'StarPie.zip'), Buffer.from('tampered local bytes!'));
+    const f = fixture({
+      files: [{ id: 11, name: 'StarPie.zip', content: Buffer.from('original github bytes') }],
+      env: { LOCAL_ASSETS_DIR: dir },
+    });
+    await assert.rejects(f.run(), /Local asset integrity check failed/);
+    assert.equal(f.calls.filter((call) => call.host === 'api.atomgit.com' && call.method === 'POST').length, 0);
+    assert.equal(f.calls.filter((call) => call.method === 'PUT').length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
