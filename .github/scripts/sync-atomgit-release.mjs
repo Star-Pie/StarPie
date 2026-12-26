@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { appendFile, mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, isAbsolute } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
@@ -51,6 +51,7 @@ export function configuration(env) {
   repositoryPath(target);
   return {
     tag, repository, target, uploadClient, uploadTimeoutMs: uploadMinutes === null ? null : uploadMinutes * 60_000, jobTimeoutMinutes,
+    localAssetsDir: typeof env.LOCAL_ASSETS_DIR === 'string' && env.LOCAL_ASSETS_DIR.trim() ? resolve(env.LOCAL_ASSETS_DIR.trim()) : null,
     githubToken: requireValue(env.GITHUB_TOKEN, 'GITHUB_TOKEN'),
     atomgitToken: requireValue(env.ATOMGIT_TOKEN, 'ATOMGIT_TOKEN'),
     summaryPath: env.GITHUB_STEP_SUMMARY,
@@ -218,6 +219,24 @@ export async function syncRelease(config, { fetchImpl = fetch, sleep = pause, lo
     }
   }
 
+  async function hashLocalFile(filePath) {
+    let info;
+    try { info = await stat(filePath); }
+    catch (error) {
+      if (error?.code === 'ENOENT') return null;
+      throw new Error('Failed to inspect local asset file.');
+    }
+    if (!info.isFile()) return null;
+    const hash = createHash('sha256');
+    let size = 0;
+    const stream = createReadStream(filePath);
+    for await (const chunk of stream) {
+      size += chunk.length;
+      hash.update(chunk);
+    }
+    return { size, digest: hash.digest('hex') };
+  }
+
   async function atomgitTagCommit() {
     for (let page = 1; page <= 100; page++) {
       const tags = await requestJson('atomgit', `${atomgitBase}/tags?per_page=100&page=${page}`);
@@ -284,6 +303,23 @@ export async function syncRelease(config, { fetchImpl = fetch, sleep = pause, lo
       if (!Number.isSafeInteger(asset.id) || asset.id <= 0 || !Number.isSafeInteger(asset.size) || asset.size < 0 || asset.state !== 'uploaded') {
         throw new Error('GitHub returned an incomplete or invalid asset.');
       }
+      let localPath = null;
+      if (config.localAssetsDir) {
+        const candidate = resolve(config.localAssetsDir, asset.name);
+        const rel = relative(config.localAssetsDir, candidate);
+        if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
+          const localActual = await hashLocalFile(candidate);
+          if (localActual) {
+            if (localActual.size !== asset.size || (asset.digest && asset.digest !== `sha256:${localActual.digest}`)) {
+              throw new Error(`Local asset integrity check failed: ${JSON.stringify(asset.name)}.`);
+            }
+            log(`Using verified local asset: ${JSON.stringify(asset.name)} (${formatBytes(localActual.size)}); skipped GitHub download.`);
+            files.set(asset.name, { ...localActual, path: candidate });
+            localPath = candidate;
+          }
+        }
+      }
+      if (localPath) continue;
       const path = join(workDirectory, `source-${sequence++}`);
       const actual = await download(`${GITHUB_API}${githubBase}/releases/assets/${asset.id}`, path, {
         Authorization: `Bearer ${config.githubToken}`, Accept: 'application/octet-stream',
